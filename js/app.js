@@ -817,7 +817,7 @@
 
   // ───────────── Comics ─────────────
   function comicBild(c) {
-    return `<figure class="comic"><img src="${c.bild}" alt="${esc(c.alt)}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>Comic ${c.nr}: ${esc(c.titel)}</figcaption></figure>`;
+    return `<figure class="comic"><img src="${c.bild}" alt="${esc(c.alt)}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>${esc(c.titel)}</figcaption></figure>`;
   }
 
   // Die Comics nennen die Regel und erscheinen deshalb erst nach der Erkundung „Für alle“ des Abschnitts
@@ -828,7 +828,7 @@
     if (!regelBekannt(ab)) return '<section class="karte comics"><h2>Comics zu den Regeln</h2><p class="klein">🔒 Die Comics siehst du, sobald du die Erkundung „Für alle“ abgeschlossen hast. Finde die Regel zuerst selbst!</p></section>';
     return `<section class="karte comics"><h2>Comics zu den Regeln</h2>
       <p class="klein">Der Fehlerkobold Patzi macht die typischen Fehler. Tippe ein Comic an, um es groß zu sehen.</p>
-      <div class="comic-raster">${liste.map((c) => `<button class="comic-kachel" data-comic="${c.nr}"><img src="${c.bild}" alt="" loading="lazy" onerror="this.closest('button').remove()"><span>Comic ${c.nr}: ${esc(c.titel)}</span></button>`).join("")}</div>
+      <div class="comic-raster">${liste.map((c) => `<button class="comic-kachel" data-comic="${c.nr}"><img src="${c.bild}" alt="" loading="lazy" onerror="this.closest('button').remove()"><span>${esc(c.titel)}</span></button>`).join("")}</div>
     </section>`;
   }
 
