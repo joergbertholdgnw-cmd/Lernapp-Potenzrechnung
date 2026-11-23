@@ -11,5 +11,7 @@ window.KONFIG = {
   // Freischaltung: true = Abschnittstest erst nach den ★- und ★★-Übungen des Abschnitts,
   // Abschlusstest erst, wenn jeder Abschnittstest einmal mit mindestens 50 % abgegeben wurde.
   // false = alle Tests jederzeit möglich.
-  FREISCHALTEN: true
+  FREISCHALTEN: true,
+  // true = der Abschnittstest wird zusätzlich erst nach der Erkundung „Für alle“ freigegeben (nur mit FREISCHALTEN).
+  ERKUNDUNG_VOR_TEST: false
 };

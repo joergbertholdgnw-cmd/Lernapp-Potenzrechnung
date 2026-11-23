@@ -57,7 +57,7 @@
         <p><b>P1</b> gleiche Basis: ${P("a", "m")} · ${P("a", "n")} = ${P("a", "m+n")} und ${P("a", "m")} : ${P("a", "n")} = ${P("a", "m−n")}</p>
         <p><b>P2</b> gleicher Exponent: ${P("a", "n")} · ${P("b", "n")} = ${P("(a · b)", "n")} und ${P("a", "n")} : ${P("b", "n")} = ${P("(a : b)", "n")}</p>
         <p><b>P3</b> Potenz einer Potenz: ${P(`(${P("a", "m")})`, "n")} = ${P("a", "m · n")}</p>
-        <p>Summen und Differenzen lassen sich nur zusammenfassen, wenn die Glieder gleichartig sind: 3${P("a", "n")} + 5${P("a", "n")} = 8${P("a", "n")}, aber ${P(2, 3)} + ${P(4, 3)} ≠ ${P(6, 3)}. Auch ${P("(a + b)", "n")} ist nicht ${P("a", "n")} + ${P("b", "n")}.</p>`,
+        <p>Summen und Differenzen lassen sich nur zusammenfassen, wenn die Glieder gleichartig sind: 3${P("a", "n")} + 5${P("a", "n")} = 8${P("a", "n")}, aber ${P(2, 3)} + ${P(4, 3)} ≠ ${P(6, 3)}. Auch ${P("(a + b)", "n")} ist im Allgemeinen nicht ${P("a", "n")} + ${P("b", "n")}.</p>`,
       buch: "Information S. 64 und 66, Übungen S. 67 Nr. 6, 7; S. 68 Nr. 9, 13, 14; S. 69 Nr. 19, 20; S. 70 Nr. 26, 28"
     }
   ];
@@ -874,7 +874,7 @@
     return zf(t.wert, 6);
   }
 
-  const daten = { ABSCHNITTE, ABSCHLUSS, EINGANG, THEMEN, NIVEAUS, COMICS, COMIC_STORY, UEBUNGEN, erzeugeTest, erzeugeTraining, loesungText, hash, zf };
+  const daten = { ABSCHNITTE, ABSCHLUSS, EINGANG, THEMEN, NIVEAUS, COMICS, COMIC_STORY, UEBUNGEN, erzeugeTest, erzeugeTraining, loesungText, hash, zf, FORMEL: { P, B, W } };
   const ziel = typeof window !== "undefined" ? window : globalThis;
   Object.assign(ziel, daten);
   if (typeof module !== "undefined") module.exports = daten;

@@ -2,6 +2,7 @@
 // Die Sollwerte selbst rechnet tools/nachrechnen.py unabhängig mit sympy nach.
 // Aufruf: node tools/pruefe-aufgaben.js
 const A = require("../js/aufgaben.js");
+const { ERKUNDUNGEN } = require("../js/erkunden.js");
 const { zahlenAusEingabe, istRichtig, pruefeWiss } = require("../js/pruefen.js");
 
 let fehler = 0;
@@ -135,6 +136,57 @@ function pruefeTeil(name, t, still) {
   if (/als Bruch an/.test(t.text) && !t.exakt) melde(`${name}: verlangt einen Bruch, nimmt aber gerundete Werte an`);
 }
 
+// Erkundungen: Aufbau, Reihenfolge der Phasen, Eingaben und Gegenbeispiele
+const ARTEN = ["schaetzen", "tabelle", "text", "zahl", "auswahl", "zuordnung", "gegenbeispiel"];
+for (const ab of A.ABSCHNITTE) if (ERKUNDUNGEN.filter((e) => e.abschnitt === ab.id && e.kern).length !== 1) melde(`Abschnitt ${ab.nr}: nicht genau eine Erkundung für alle`);
+for (const e of ERKUNDUNGEN) {
+  if (!/^E[1-4]-\d$/.test(e.id) || Number(e.id[1]) !== e.abschnitt) melde(`Erkundung ${e.id}: Kennung passt nicht zum Abschnitt`);
+  if (!e.frage || !e.titel || !e.dauer || !e.sozialform) melde(`Erkundung ${e.id}: Kopfangaben fehlen`);
+  if (e.schritte.map((s) => s.id).join("") !== "abcdefghijkl".slice(0, e.schritte.length)) melde(`Erkundung ${e.id}: Schritte heißen ${e.schritte.map((s) => s.id).join("")}`);
+  const phasen = e.schritte.map((s) => s.phase);
+  if (e.id !== "E4-3" && !(phasen.indexOf("Vermuten") >= 0 || phasen.indexOf("Prüfen") >= 0)) melde(`Erkundung ${e.id}: weder Vermuten noch Prüfen`);
+  if (e.kern) for (const p of ["Erkunden", "Vermuten", "Prüfen", "Begründen", "Übertragen"]) if (!phasen.includes(p)) melde(`Erkundung ${e.id}: Phase ${p} fehlt`);
+  for (const s of e.schritte) {
+    const name = `Erkundung ${e.id}${s.id}`;
+    if (!ARTEN.includes(s.art) || !s.text || !s.phase) { melde(`${name}: Art, Text oder Phase fehlt`); continue; }
+    if (!["schaetzen", "text"].includes(s.art) && !s.hilfe) melde(`${name}: kein Denkanstoß`);
+    if (s.art === "text" && (!s.vergleich || !(s.platz || s.saetze))) melde(`${name}: Musterformulierung oder Satzanfang fehlt`);
+    if (s.vergleichNach && e.schritte.findIndex((x) => x.id === s.vergleichNach) <= e.schritte.indexOf(s)) melde(`${name}: Vergleich nicht nach einem späteren Schritt`);
+    if (s.rueckblick && e.schritte.find((x) => x.id === s.rueckblick)?.art !== "schaetzen") melde(`${name}: Rückblick ohne Schätzung`);
+    if (s.art === "tabelle") {
+      for (const z of s.zeilen) if (z.length !== s.kopf.length) melde(`${name}: Zeile mit ${z.length} statt ${s.kopf.length} Zellen`);
+      const zellen = s.zeilen.flat().filter((c) => typeof c === "object");
+      if (!zellen.length) melde(`${name}: nichts auszufüllen`);
+      for (const c of zellen) {
+        if (!c.pruef) melde(`${name}: Zelle ohne sympy-Ausdruck`);
+        for (const x of [deutsch(c.wert), c.loesung].filter(Boolean)) if (!istRichtig(x, c.wert, { exakt: true })) melde(`${name}: ${x} wird abgelehnt`);
+      }
+    }
+    if (s.art === "zahl") {
+      if (!s.pruef || !istRichtig(s.loesung || deutsch(s.wert), s.wert, { exakt: true })) melde(`${name}: Sollwert`);
+      for (const f of s.fehler || []) if (!f.text || istRichtig(deutsch(Math.round(f.wert * 1e6) / 1e6), s.wert, { exakt: true })) melde(`${name}: Fehleingabe ${f.wert}`);
+    }
+    if (s.art === "auswahl") {
+      if (s.optionen.length !== 3 || new Set(s.optionen).size !== 3) melde(`${name}: nicht drei verschiedene Antworten`);
+      if (!s.fest) s.optionen.forEach((_, i) => { if (i !== (s.richtig ?? 0) && !s.rueck?.[i]) melde(`${name}: Rückmeldung zu Antwort ${i} fehlt`); });
+      if (s.fest && (!s.nach || !s.grund)) melde(`${name}: Begründung fehlt`);
+      if (s.fest) s.optionen.forEach((_, i) => { if (i !== s.richtig && !s.rueck[i]) melde(`${name}: Rückmeldung fehlt`); });
+    }
+    if (s.art === "zuordnung" && !s.ordnen) for (const c of s.karten) if (!s.optionen[c.richtig]) melde(`${name}: Karte ohne Ziel`);
+    if (s.art === "gegenbeispiel") {
+      const w = s.beispiel.map((x) => zahlenAusEingabe(x)[0]);
+      if (s.beispiel.length !== s.felder.length || !s.pruefe(w).ok) melde(`${name}: Beispiel wird nicht angenommen`);
+    }
+  }
+}
+// Gegenbeispiele: auch falsche Eingaben werden erkannt
+for (const [id, sid, w, soll] of [["E1-2", "c", [2, 1, 3], false], ["E1-2", "c", [-2, 2, 3], true], ["E1-2", "c", [0.5, 1, 2], true], ["E1-2", "c", [0.5, 2, 1], false], ["E2-1", "d", [7000], false], ["E2-1", "d", [1010], true],
+  ["E3-2", "e", [0, 5], false], ["E3-2", "e", [-1, 5], false], ["E3-2", "e", [1, 1], true], ["E3-2", "f", [5, 0], true], ["E4-1", "c", [5, 1, 1], false], ["E4-1", "c", [3, 2, 4], true], ["E4-1", "c", [6, 1, 2], false], ["E4-1", "h", [1, 1], false], ["E4-1", "i", [2, 2], false], ["E4-1", "i", [1, 1], true],
+  ["E1-2", "c", [2, 2000, 3000], false], ["E1-2", "c", [-0.5, 1101, 1102], false], ["E1-2", "c", [10, 400, 500], false], ["E4-1", "h", [600, 600], false], ["E4-1", "h", [0, 0], false], ["E4-1", "i", [1030, 1030], false], ["E4-1", "h", [20, 19], true], ["E2-1", "d", [1e25], false], ["E2-1", "d", [40200], false], ["E2-1", "d", [12345], true]]) {
+  const s = ERKUNDUNGEN.find((e) => e.id === id).schritte.find((x) => x.id === sid);
+  if (s.pruefe(w).ok !== soll) melde(`Erkundung ${id}${sid}: Eingabe ${w} wird als ${!soll} gewertet`);
+}
+
 // Eingabe-Erkennung
 const faelle = [["3/4", 0.75], ["−1/8", -0.125], ["0,0625", 0.0625], ["2,5·10^-3", 0.0025], ["2,5*10^(-3)", 0.0025], ["1 000", 1000], ["1.069,5", 1069.5], ["7.5e-1", 0.75], ["−3", -3]];
 for (const [ein, soll] of faelle) if (!zahlenAusEingabe(ein).some((x) => Math.abs(x - soll) < 1e-12)) melde(`Eingabe „${ein}“ wird nicht als ${soll} erkannt`);
@@ -148,5 +200,5 @@ const sollRichtig = [["0,33", 1 / 3], ["1/3", 1 / 3], ["0,037", 1 / 27], ["0,14"
 for (const [ein, soll, o] of sollRichtig) if (!istRichtig(ein, soll, o)) melde(`Eingabe „${ein}“ wird für ${soll} abgelehnt ${JSON.stringify(o || {})}`);
 
 const n = A.UEBUNGEN.reduce((s, u) => s + u.teile.length, 0);
-console.log(fehler ? `\n${fehler} Fehler gefunden.` : `Alles in Ordnung: ${A.UEBUNGEN.length} Übungen mit ${n} Teilaufgaben, 4 Abschnittstests und Abschlusstest × 400 Startwerte.`);
+console.log(fehler ? `\n${fehler} Fehler gefunden.` : `Alles in Ordnung: ${A.UEBUNGEN.length} Übungen mit ${n} Teilaufgaben, ${ERKUNDUNGEN.length} Erkundungen mit ${ERKUNDUNGEN.reduce((s, e) => s + e.schritte.length, 0)} Schritten, 4 Abschnittstests und Abschlusstest × 400 Startwerte.`);
 process.exit(fehler ? 1 : 0);

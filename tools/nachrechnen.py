@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from sympy import (Integer as I, Rational as R, Symbol, expand, floor, log, nsimplify, powsimp,
-                   root, simplify, sqrt, sympify)
+                   root, sign, simplify, sqrt, sympify)
 
 ordner = Path(__file__).resolve().parent.parent
 x = Symbol("x", positive=True)
@@ -27,12 +27,21 @@ def ex(term):
 
 
 NAMEN = {"I": I, "R": R, "x": x, "y": y, "log": log, "root": root, "sqrt": sqrt, "floor": floor,
-         "nsimplify": nsimplify, "expand": expand, "simplify": simplify, "ex": ex, "exv": exv}
+         "nsimplify": nsimplify, "expand": expand, "simplify": simplify, "sign": sign, "ex": ex, "exv": exv}
 
 js = r"""
 const A = require('./js/aufgaben.js');
 const liste = [];
 for (const u of A.UEBUNGEN) for (const t of u.teile) if (t.typ !== 'auswahl') liste.push({ name: `Übung ${u.id}${t.id}`, wert: t.wert, pruef: t.pruef, toleranz: t.toleranz || 0 });
+const { ERKUNDUNGEN } = require('./js/erkunden.js');
+for (const e of ERKUNDUNGEN) for (const s of e.schritte) {
+  const name = `Erkundung ${e.id}${s.id}`;
+  if (s.art === 'tabelle') for (const c of s.zeilen.flat()) if (typeof c === 'object') liste.push({ name, wert: c.wert, pruef: c.pruef });
+  if (s.art === 'zahl') liste.push({ name, wert: s.wert, pruef: s.pruef });
+  // Zuordnung: Wert der Karte gleich Wert des Ziels, aber keiner anderen Möglichkeit
+  if (s.optionenPruef) for (const c of s.karten) s.optionenPruef.forEach((o, i) => liste.push({ name: name + ' Karte', wert: i === c.richtig ? 1 : 0, pruef: `Integer(1) if simplify((${c.pruef})-(${o}))==0 else Integer(0)` }));
+  else if (s.art === 'zuordnung' && s.karten[0].pruef) for (const c of s.karten) liste.push({ name: name + ' Vorzeichen', wert: c.richtig === 0 ? 1 : -1, pruef: `sign(${c.pruef})` });
+}
 for (const ab of [0, 1, 2, 3, 4, 5]) for (let s = 0; s < 300; s++) for (const f of A.erzeugeTest(ab, 'probe|' + s))
   if (f.typ !== 'auswahl') liste.push({ name: `Test ${ab} Start ${s} Frage ${f.id}`, wert: f.wert, pruef: f.pruef, toleranz: f.toleranz || 0 });
 console.log(JSON.stringify(liste));
@@ -44,7 +53,8 @@ gesehen = {}
 for eintrag in daten:
     ausdruck = eintrag["pruef"]
     if ausdruck not in gesehen:
-        gesehen[ausdruck] = sympify(sympify(ausdruck, locals=NAMEN))
+        # „… if … else …“ kommt nur bei den Erkundungen vor und wird mit denselben Namen ausgewertet
+        gesehen[ausdruck] = sympify(eval(ausdruck, {**NAMEN, "Integer": I}) if " if " in ausdruck else sympify(ausdruck, locals=NAMEN))
     exakt = gesehen[ausdruck]
     wert = float(exakt.evalf(30))
     soll = eintrag["wert"]
