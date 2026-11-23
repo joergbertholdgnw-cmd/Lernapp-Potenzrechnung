@@ -49,6 +49,24 @@ A.COMICS.forEach((c, i) => {
   });
 }
 
+// Alle Aufgaben sind verschieden: Übungen untereinander, Tests gegen Übungen, Fragen innerhalb eines Tests
+{
+  const gesehen = new Map(), terme = new Map();
+  for (const u of A.UEBUNGEN) for (const t of u.teile) {
+    const name = `Übung ${u.id}${t.id}`, k = A.aufgabenSchluessel(t) + (t.typ === "auswahl" ? t.optionen.join() : "");
+    if (gesehen.has(k)) melde(`${name}: gleiche Aufgabe wie ${gesehen.get(k)}`); else gesehen.set(k, name);
+    // gleicher Rechenausdruck, auch bei anderer Frage (z. B. nach p und q desselben Terms)
+    const m = String(t.pruef || "").replace(/\s/g, "").replace(/^exv\((.*),[xy]\)$/, "ex($1)");
+    if (m && terme.has(m)) melde(`${name}: gleicher Term wie ${terme.get(m)}`); else if (m) terme.set(m, name);
+  }
+  const fest = new Set(A.UEBUNGEN.flatMap((u) => u.teile.filter((t) => t.typ !== "auswahl").map(A.aufgabenSchluessel)));
+  for (const ab of [0, 1, 2, 3, 4, 5]) for (let s = 0; s < 400; s++) {
+    const f = A.erzeugeTest(ab, "gleich|" + s), kerne = f.filter((x) => x.kern).map((x) => x.kern);
+    if (new Set(kerne).size !== kerne.length) melde(`Test ${ab} (Start ${s}): zwei Fragen mit demselben Kern`);
+    for (const x of f) if (fest.has(A.aufgabenSchluessel(x))) melde(`Test ${ab} (Start ${s}) Frage ${x.id}: steht schon in den Übungen`);
+  }
+}
+
 // Tests: viele Startwerte, damit alle Zweige der Generatoren vorkommen
 for (const ab of A.ABSCHNITTE) {
   for (let s = 0; s < 400; s++) {

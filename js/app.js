@@ -30,7 +30,7 @@
 
   function neuerStand(name) {
     const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 8);
-    return { name, id, uebungen: {}, tests: {}, themaFehler: {}, training: {}, erkundungen: {} };
+    return { name, id, uebungen: {}, tests: {}, themaFehler: {}, training: {}, erkundungen: {}, fassung: FASSUNG };
   }
   function uebungStand(uid) {
     if (!stand.uebungen[uid]) stand.uebungen[uid] = { teile: {}, abgeschlossen: false, durchgang: 1 };
@@ -150,6 +150,31 @@
     return `${t.vor ? t.vor + " " : ""}${esc(e)}${t.einheit ? " " + t.einheit : ""}`;
   }
 
+  // Nach geänderten Aufgaben passen gespeicherte Antworten nicht mehr: Als richtig gespeicherte Teilaufgaben, deren Antwort
+  // zur heutigen Aufgabe nicht passt, werden gelöscht und sind neu zu lösen. FASSUNG erhöhen, wenn sich Testfragen ändern;
+  // angefangene Tests und Trainingsaufgaben beginnen dann neu (abgegebene Ergebnisse bleiben).
+  const FASSUNG = 2;
+  function veraltetesEntfernen() {
+    for (const u of UEBUNGEN) {
+      const s = stand.uebungen[u.id];
+      if (!s) continue;
+      for (const t of u.teile) {
+        const ts = s.teile[t.id], letzte = ts?.eingaben?.[ts.eingaben.length - 1];
+        if (!ts?.richtig || letzte == null) continue;
+        const passt = t.typ === "wiss" ? Array.isArray(letzte) && bewerte(t, letzte).ok : !Array.isArray(letzte) && bewerte(t, letzte).ok;
+        if (passt) continue;
+        delete s.teile[t.id];
+        if (s.abgeschlossen) { s.abgeschlossen = false; s.gesendet = false; s.durchgang = (s.durchgang || 1) + 1; }
+      }
+    }
+    if (stand.fassung !== FASSUNG) {
+      for (const ts of Object.values(stand.tests || {})) if (!ts.abgegeben) ts.eingaben = {};
+      for (const tr of Object.values(stand.training || {})) tr.aktuell = null;
+      stand.fassung = FASSUNG;
+    }
+    speichern();
+  }
+
   // ───────────── Anmeldung ─────────────
   function zeigeStart() {
     app.innerHTML = `
@@ -230,10 +255,13 @@
     }
     for (const [uid, n] of Object.entries(neueste)) {
       const teile = {};
-      for (const t of n.teile) teile[t.id] = { versuche: t.versuche, richtig: !!t.richtig, fertig: true, hilfen: t.hilfen || 0, eingaben: t.eingaben || [], lw: !!t.lw };
+      // Zehnerpotenzen liegen auf dem Server als Text „5,76·10^6“
+      const u = UEBUNGEN.find((x) => x.id === uid);
+      const lesen = (t, e) => (u.teile.find((x) => x.id === t.id)?.typ === "wiss" && /·10\^/.test(e) ? String(e).split("·10^") : e);
+      for (const t of n.teile) teile[t.id] = { versuche: t.versuche, richtig: !!t.richtig, fertig: true, hilfen: t.hilfen || 0, eingaben: (t.eingaben || []).map((e) => lesen(t, String(e).replace(/^'/, ""))), lw: !!t.lw };
       stand.uebungen[uid] = { teile, abgeschlossen: true, durchgang: n.durchgang, gesendet: true };
     }
-    speichern();
+    veraltetesEntfernen();
     const nU = Object.keys(neueste).length, nT = Object.values(stand.tests).reduce((s, t) => s + t.verlauf.length, 0);
     if (nU || nT) toast(`Willkommen zurück! ${nU} Übung(en) und ${nT} Test(s) hast du schon bearbeitet.`, 3500);
     return true;
@@ -997,5 +1025,5 @@
 
   // ───────────── Start ─────────────
   Speicher.nachsenden().then((n) => { if (n) toast(`${n} gemerkte(s) Ergebnis(se) nachgeschickt.`); });
-  if (stand && stand.name) zeigeUebersicht(); else zeigeStart();
+  if (stand && stand.name) { veraltetesEntfernen(); zeigeUebersicht(); } else zeigeStart();
 })();
