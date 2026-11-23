@@ -210,7 +210,7 @@ button.balken-zeile:hover { background: var(--grau); }
 .comic figcaption { text-align: center; font-family: var(--sans); font-size: 0.85rem; color: var(--gedaempft); margin-top: 6px; }
 @media print { .comics { display: none; } }
 
-/* Comic-Geschichte vor den Abschnitten */
+/* Comic-Geschichte */
 .comic-story-karte { border-left: 4px solid var(--navy); }
 .fall-punkte { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .fall-punkte > * { font: inherit; font-family: var(--sans); font-size: 0.85rem; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--grau); color: var(--navy); border: 1px solid var(--linie); }

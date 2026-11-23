@@ -101,7 +101,7 @@
   ].map((c) => ({ ...c, bild: `comics/comic-${c.nr}.png` }));
 
   // ───────────── Comic-Geschichte ─────────────
-  // Rahmenhandlung, die die sieben Comics zu einer Detektivgeschichte verbindet (Übersicht, vor den Abschnitten).
+  // Rahmenhandlung, die die sieben Comics zu einer Detektivgeschichte verbindet (Übersicht, nach den Abschnitten, zur Wiederholung).
   // Jeder Fall hat einen Detektiv-Check mit drei Antworten; richtig ist der Eintrag mit Index „richtig“.
   // Werte mit sympy nachgerechnet: 2⁵·2³ = 2⁸, 3⁷:3² = 3⁵, 4²·25² = 100² = 10 000, (5²)⁴ = 5⁸, 7⁰ = 1, 10⁻³ = 1/1000, 3² + 3² = 18.
   const COMIC_STORY = {

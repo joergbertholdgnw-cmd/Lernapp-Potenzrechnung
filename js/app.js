@@ -291,7 +291,6 @@
           <div class="chips">${themenVon(EINGANG.id).filter((th) => stand.tests[EINGANG.id].themen?.[th] === false).map((th) => `<button class="chip" data-training="${th}">🔁 ${THEMEN[th].name}</button>`).join("")}</div>
           ${sperreE.length ? "" : '<div class="knopfreihe"><button class="knopf leise" id="eingangStarten2">Eingangstest wiederholen</button></div>'}`}
       </section>`;
-    html += comicStoryKarte();
     html += `<h2 class="abschnitte-titel">Abschnitte</h2><div class="raster abschnitte">`;
     for (const a of ABSCHNITTE) {
       const f = fertigeUebungen(a.id).length, n = uebungenVon(a.id).length, l = letzterTest(a.id);
@@ -306,6 +305,7 @@
       </button>`;
     }
     html += `</div>`;
+    html += comicStoryKarte();
     const bA = besterTest(ABSCHLUSS.id), tA = stand.tests[ABSCHLUSS.id], lA = letzterTest(ABSCHLUSS.id), sperreA = offeneThemen(ABSCHLUSS.id);
     html += `<section class="karte test-karte abschluss">
         <h2>🏁 ${ABSCHLUSS.titel}</h2>
@@ -346,7 +346,7 @@
         <summary><b>📘 Merkwissen</b>${Erkunden.kernFertig(ab) ? "" : ' <span class="klein">– am besten erst erkunden, dann nachlesen</span>'}</summary>
         <div class="merke">${a.merke}</div>
       </details>
-      ${comicsHtml(COMICS.filter((c) => THEMEN[c.thema].abschnitt === ab))}
+      ${comicsHtml(COMICS.filter((c) => THEMEN[c.thema].abschnitt === ab), ab)}
       <h2>Übungen</h2><div class="raster">`;
     for (const u of uebungenVon(ab)) {
       const s = stand.uebungen[u.id];
@@ -820,8 +820,12 @@
     return `<figure class="comic"><img src="${c.bild}" alt="${esc(c.alt)}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>Comic ${c.nr}: ${esc(c.titel)}</figcaption></figure>`;
   }
 
-  function comicsHtml(liste) {
+  // Die Comics nennen die Regel und erscheinen deshalb erst nach der Erkundung „Für alle“ des Abschnitts
+  // (oder wenn der Abschnittstest schon geschrieben wurde).
+  const regelBekannt = (ab) => Erkunden.kernFertig(ab) || letzterTest(ab) !== null;
+  function comicsHtml(liste, ab) {
     if (!liste.length) return "";
+    if (!regelBekannt(ab)) return '<section class="karte comics"><h2>Comics zu den Regeln</h2><p class="klein">🔒 Die Comics siehst du, sobald du die Erkundung „Für alle“ abgeschlossen hast. Finde die Regel zuerst selbst!</p></section>';
     return `<section class="karte comics"><h2>Comics zu den Regeln</h2>
       <p class="klein">Der Fehlerkobold Patzi macht die typischen Fehler. Tippe ein Comic an, um es groß zu sehen.</p>
       <div class="comic-raster">${liste.map((c) => `<button class="comic-kachel" data-comic="${c.nr}"><img src="${c.bild}" alt="" loading="lazy" onerror="this.closest('button').remove()"><span>Comic ${c.nr}: ${esc(c.titel)}</span></button>`).join("")}</div>
@@ -837,7 +841,7 @@
   }
 
   // ───────────── Comic-Geschichte ─────────────
-  // Rahmenhandlung vor den Abschnitten: Einleitung, sieben Fälle mit Comic und Detektiv-Check, Schluss mit Merkheft.
+  // Rahmenhandlung zur Wiederholung: Einleitung, sieben Fälle mit Comic und Detektiv-Check, Schluss mit Merkheft.
   // Gelöste Fälle bleiben nur auf dem Gerät (stand.comicStory) und werden nicht an die Tabelle geschickt.
   const FAELLE = COMIC_STORY.faelle.length;
   const geloesteFaelle = () => stand.comicStory?.geloest || {};
@@ -847,12 +851,19 @@
     return anzahlGeloest() === 0 ? 0 : i === -1 ? FAELLE + 1 : i + 1;
   };
 
+  // Die Geschichte erzählt alle Regeln: erst nach den Erkundungen der Abschnitte, aus denen die Comics stammen.
+  // Wer schon Fälle gelöst hat, kann weiterlesen.
+  const storyAbschnitte = [...new Set(COMICS.map((c) => THEMEN[c.thema].abschnitt))].sort();
   function comicStoryKarte() {
-    const n = anzahlGeloest();
+    const n = anzahlGeloest(), offen = storyAbschnitte.filter((ab) => !regelBekannt(ab));
+    if (!n && offen.length) return `<section class="karte comic-story-karte">
+        <h2>🕵️ Comic-Geschichte: ${esc(COMIC_STORY.titel)}</h2>
+        <p class="klein">🔒 Die Detektivgeschichte wiederholt alle Potenzregeln. Du kannst sie lesen, sobald du ${offen.length > 1 ? "die Erkundungen" : "die Erkundung"} „Für alle“ in ${offen.map((ab) => `Abschnitt ${testInfo(ab).nr}`).join(" und ")} abgeschlossen hast.</p>
+      </section>`;
     const knopf = n === 0 ? "Geschichte starten" : n < FAELLE ? `Weiter mit Fall ${naechsterFall()}` : "Geschichte noch einmal lesen";
     return `<section class="karte comic-story-karte">
         <h2>🕵️ Comic-Geschichte: ${esc(COMIC_STORY.titel)}</h2>
-        <p>Der Fehlerkobold Patzi treibt in Potenzhausen sein Unwesen. Löse sieben Fälle, entlarve seine Tricks und sammle die Potenzregeln als Beweisstücke. Ideal als Einstieg vor den Abschnitten.</p>
+        <p>Der Fehlerkobold Patzi treibt in Potenzhausen sein Unwesen. Löse sieben Fälle, entlarve seine Tricks und sammle die Potenzregeln als Beweisstücke. Ideal zur Wiederholung.</p>
         <div class="fall-punkte" aria-label="${n} von ${FAELLE} Fällen gelöst">${COMIC_STORY.faelle.map((f) => `<span class="${geloesteFaelle()[f.comic] ? "geloest" : ""}">${geloesteFaelle()[f.comic] ? "✓" : f.comic}</span>`).join("")}</div>
         <p class="klein">${n} von ${FAELLE} Fällen gelöst</p>
         <div class="knopfreihe"><button class="knopf ${n < FAELLE ? "haupt" : "leise"}" id="comicStory">${knopf}</button></div>
