@@ -180,6 +180,10 @@ button.balken-zeile:hover { background: var(--grau); }
 .toast.weg { opacity: 0; }
 
 @media (max-width: 520px) {
+  .eingabe-zeile input.kurz { width: 4.6rem; }
+  .zelle-ein { width: 3.9rem; }
+  .erkundungstabelle { font-size: 0.95rem; }
+  .erkundungstabelle th, .erkundungstabelle td { padding: 4px 5px; }
   .eingabe-zeile input { width: 100%; max-width: none; }
   .eingabe-zeile.wiss input.vorfaktor { width: 6rem; }
   .balken-zeile { grid-template-columns: 1fr; gap: 2px; }
@@ -194,3 +198,31 @@ button.balken-zeile:hover { background: var(--grau); }
 .eingang { border-left: 4px solid var(--navy); }
 .kompetenzpass table { table-layout: fixed; }
 .kompetenzpass td:first-child { width: 62%; }
+
+/* Erkundungen */
+.erkunden-karte { border-left: 4px solid var(--stern); }
+.erkunden-karte h2 { margin-top: 0; }
+.merkwissen-klappe summary { cursor: pointer; color: var(--navy); min-height: 28px; }
+.phase { display: inline-block; font-size: 0.8rem; font-weight: 600; border: 1px solid var(--navy); border-radius: 99px; padding: 1px 10px; }
+.forscherfrage { background: var(--grau); border-left: 4px solid var(--stern); border-radius: 0 8px 8px 0; padding: 8px 14px; }
+.erkundungsbild { display: block; width: 100%; max-width: 34rem; margin: 8px 0; color: var(--text); }
+.erkundungstabelle { width: auto; font-family: var(--formel); font-size: 1rem; }
+.erkundungstabelle th, .erkundungstabelle td { text-align: center; vertical-align: middle; white-space: nowrap; }
+.zelle-ein { width: 5.2rem; padding: 7px 8px; }
+.urteil { font-weight: 700; margin-left: 4px; }
+.urteil.gut, .loesungszelle { color: var(--gut); }
+.urteil.schlecht { color: var(--schlecht); }
+textarea { font: inherit; width: 100%; padding: 9px 11px; border: 1px solid var(--linie); border-radius: 8px; background: var(--bg); color: var(--text); }
+select { font: inherit; font-family: var(--formel); min-height: 44px; padding: 6px 8px; border: 1px solid var(--linie); border-radius: 8px; background: var(--bg); color: var(--text); }
+textarea:focus-visible, select:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.feld { display: inline-flex; align-items: center; gap: 6px; }
+.karten { list-style: none; padding: 0; display: grid; gap: 8px; margin: 8px 0; }
+.karten li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--linie); border-radius: 8px; padding: 8px 12px; background: var(--grau); font-family: var(--formel); }
+.karten li > span:first-child { flex: 1; }
+.kette li { margin: 4px 0; font-family: var(--formel); }
+.eigener-text { margin: 8px 0; padding: 6px 14px; border-left: 4px solid var(--stern); white-space: pre-wrap; }
+.einordnung { border-left: 4px solid var(--gut); padding: 4px 14px; }
+@media (max-width: 520px) { .zelle-ein { width: 3.4rem; padding: 7px 5px; } .erkundungstabelle { font-size: 0.92rem; } .erkundungstabelle th, .erkundungstabelle td { white-space: normal; padding: 4px; } }
+.satz { display: block; margin: 8px 0; }
+.satz span { display: block; font-family: var(--formel); margin-bottom: 4px; }
+.satz input { max-width: none; }

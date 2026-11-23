@@ -12,9 +12,11 @@
   // M-C2: Anteil der Übungs-Teilaufgaben, bei denen der Lösungsweg angesehen wurde
   function lwQuote(p) {
     let lw = 0, n = 0;
-    for (const e of p.eintraege) if (e.art !== "test") for (const t of e.teile || []) { n++; if (t.lw) lw++; }
+    for (const e of p.eintraege) if (e.art !== "test" && !istErkundung(e)) for (const t of e.teile || []) { n++; if (t.lw) lw++; }
     return n ? { prozent: Math.round((100 * lw) / n), lw, n } : null;
   }
+  // Erkundungen kommen als Übung mit einer Kennung wie „E1-1“ und zählen nicht als Übung.
+  const istErkundung = (e) => /^E\d/.test(String(e.aufgabe));
   const uebungenVon = (ab) => UEBUNGEN.filter((u) => u.abschnitt === ab);
   let passwort = "";
   let daten = [];
@@ -67,7 +69,7 @@
     const personen = new Map();
     for (const e of daten) {
       const k = schluessel(e.name);
-      if (!personen.has(k)) personen.set(k, { name: e.name, geraete: new Set(), uebungen: {}, tests: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] }, wiederholen: new Set(), eintraege: [], proAbschnitt: {} });
+      if (!personen.has(k)) personen.set(k, { name: e.name, geraete: new Set(), uebungen: {}, tests: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] }, wiederholen: new Set(), eintraege: [], erkundungen: new Set(), proAbschnitt: {} });
       const p = personen.get(k);
       p.geraete.add(e.schuelerId);
       p.eintraege.push(e);
@@ -81,6 +83,7 @@
         }
         continue;
       }
+      if (istErkundung(e)) { p.erkundungen.add(String(e.aufgabe)); continue; }
       // Gelöst heißt: ohne Lösungsweg mit mindestens dem Ziel; nach einem angesehenen Lösungsweg nur mit Zusatz
       const alt = p.uebungen[e.aufgabe] || { prozent: -1, geloest: false, nachLw: false, lwGesehen: false, durchgaenge: 0 };
       const geschafft = !lwVon(e) && prozentVon(e) >= ZIEL();
@@ -92,7 +95,7 @@
     }
     // Angemeldete Namen ohne Ergebnis ebenfalls zeigen
     for (const k of Object.keys(bindungen)) if (!personen.has(k))
-      personen.set(k, { name: k.replace(/(^|\s)\S/g, (z) => z.toUpperCase()), geraete: new Set(), uebungen: {}, tests: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] }, wiederholen: new Set(), eintraege: [], proAbschnitt: {} });
+      personen.set(k, { name: k.replace(/(^|\s)\S/g, (z) => z.toUpperCase()), geraete: new Set(), uebungen: {}, tests: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] }, wiederholen: new Set(), eintraege: [], erkundungen: new Set(), proAbschnitt: {} });
     const liste = [...personen.values()];
     liste.forEach((p) => { p.status = statusVon(p); });
     return liste.sort((a, b) => (nachStatus ? STATUS[a.status].rang - STATUS[b.status].rang : 0) || a.name.localeCompare(b.name, "de"));
@@ -172,7 +175,8 @@
         <div class="kennzahl"><b>${plaetze ? `${plaetze.belegt} / ${plaetze.max}` : personen.length}</b>${plaetze ? "Plätze belegt" : "Schülerinnen und Schüler"}</div>
         <div class="kennzahl"><b>${personen.filter((p) => p.status === "beherrscht").length} / ${personen.length}</b>beherrschen die Einheit</div>
         <div class="kennzahl"><b>${personen.filter((p) => p.status === "gefaehrdet").length}</b>gefährdet</div>
-        <div class="kennzahl"><b>${daten.length - nTests}</b>bearbeitete Übungen</div>
+        <div class="kennzahl"><b>${daten.filter((e) => e.art !== "test" && !istErkundung(e)).length}</b>bearbeitete Übungen</div>
+        <div class="kennzahl"><b>${personen.reduce((n, p) => n + p.erkundungen.size, 0)}</b>Erkundungen abgeschlossen</div>
         <div class="kennzahl"><b>${nTests}</b>Tests abgegeben</div>
         <div class="kennzahl"><b>${daten.reduce((n, e) => n + lwVon(e), 0)}</b>Lösungswege angesehen</div>
       </section>`;
@@ -189,15 +193,17 @@
       }
       html += `<section class="karte"><h2>Übersicht je Abschnitt</h2>
         <p class="klein"><b>Ziel:</b> Ein Abschnitt ist beherrscht, wenn der letzte Test mindestens ${ZIEL()} % hat (✓). Die Einheit ist beherrscht, wenn zusätzlich der letzte Abschlusstest mindestens ${ZIEL()} % hat, mit höchstens einem Fehler je Abschnitt.<br>
-        <b>Ü</b> = Übungen mit mindestens ${ZIEL()} % ohne Lösungsweg (von 5; „+n LW“ = erst nach angesehenem Lösungsweg). <b>Test</b> = letztes Ergebnis in %, dahinter / bestes und (Anzahl der Durchgänge). <b>Eingang</b> = Eingangstest zum Vorwissen (zählt nicht zum Status). <b>LW-Quote</b> = Anteil der Übungs-Teilaufgaben mit angesehenem Lösungsweg; hohe Werte deuten eher auf Vermeiden als auf Verstehen. <b>Status:</b> ${Object.values(STATUS).map((x) => `${x.text} = ${x.info}`).join("; ")}. Klick auf einen Namen zeigt alle Einzelheiten. 🔒 = an ein Gerät gebunden, ⚠ = mehrere Geräte.</p>
+        <b>E</b> = Erkundung für alle abgeschlossen (✓), +n = zusätzliche Forscheraufträge; zählt nicht zum Status. <b>Ü</b> = Übungen mit mindestens ${ZIEL()} % ohne Lösungsweg (von 5; „+n LW“ = erst nach angesehenem Lösungsweg). <b>Test</b> = letztes Ergebnis in %, dahinter / bestes und (Anzahl der Durchgänge). <b>Eingang</b> = Eingangstest zum Vorwissen (zählt nicht zum Status). <b>LW-Quote</b> = Anteil der Übungs-Teilaufgaben mit angesehenem Lösungsweg; hohe Werte deuten eher auf Vermeiden als auf Verstehen. <b>Status:</b> ${Object.values(STATUS).map((x) => `${x.text} = ${x.info}`).join("; ")}. Klick auf einen Namen zeigt alle Einzelheiten. 🔒 = an ein Gerät gebunden, ⚠ = mehrere Geräte.</p>
         <div class="knopfreihe"><button class="knopf leise" id="sortieren">${nachStatus ? "Nach Namen sortieren" : "Nach Status sortieren (gefährdet zuerst)"}</button></div>
-        <div class="tabelle-huelle"><table><thead><tr><th rowspan="2">Name</th><th rowspan="2">Status</th><th rowspan="2" title="Eingangstest zum Vorwissen aus Klasse 9">Ein-<br>gang</th>${ABSCHNITTE.map((a) => `<th colspan="2" title="${esc(a.titel)}">Abschnitt ${a.nr}</th>`).join("")}<th rowspan="2" title="Abschlusstest über alle Abschnitte">Abschluss-<br>test</th><th rowspan="2" title="Anteil der Übungs-Teilaufgaben, bei denen der Lösungsweg angesehen wurde">LW-<br>Quote</th><th rowspan="2">zuletzt aktiv</th><th rowspan="2">Wiederholen</th></tr>
-        <tr>${ABSCHNITTE.map(() => "<th>Ü</th><th>Test</th>").join("")}</tr></thead><tbody>`;
+        <div class="tabelle-huelle"><table><thead><tr><th rowspan="2">Name</th><th rowspan="2">Status</th><th rowspan="2" title="Eingangstest zum Vorwissen aus Klasse 9">Ein-<br>gang</th>${ABSCHNITTE.map((a) => `<th colspan="3" title="${esc(a.titel)}">Abschnitt ${a.nr}</th>`).join("")}<th rowspan="2" title="Abschlusstest über alle Abschnitte">Abschluss-<br>test</th><th rowspan="2" title="Anteil der Übungs-Teilaufgaben, bei denen der Lösungsweg angesehen wurde">LW-<br>Quote</th><th rowspan="2">zuletzt aktiv</th><th rowspan="2">Wiederholen</th></tr>
+        <tr>${ABSCHNITTE.map(() => "<th>E</th><th>Ü</th><th>Test</th>").join("")}</tr></thead><tbody>`;
       personen.forEach((p, i) => {
         html += `<tr class="klickbar" data-person="${i}"><td>${esc(p.name)} ${bindungen[schluessel(p.name)] ? '<span title="an ein Gerät gebunden">🔒</span>' : ""} ${p.geraete.size > 1 ? `<span title="${p.geraete.size} Geräte">⚠</span>` : ""}</td>
           <td class="zelle ${STATUS[p.status].klasse}" title="${STATUS[p.status].info}">${STATUS[p.status].text}</td>`;
         html += testZelle(p.tests[0], (letzter(p.tests[0]) ?? -1) >= ZIEL());
         for (const a of ABSCHNITTE) {
+          const erk = ERKUNDUNGEN.filter((x) => x.abschnitt === a.id && p.erkundungen.has(x.id)), frei = erk.filter((x) => !x.kern).length;
+          html += `<td class="zelle ${erk.some((x) => x.kern) ? "gut" : ""}" title="${esc(erk.map((x) => x.titel).join(", "))}">${erk.some((x) => x.kern) ? "✓" : erk.length ? "–" : ""}${frei ? ` <small>+${frei}</small>` : ""}</td>`;
           const liste = uebungenVon(a.id);
           const bearbeitet = liste.filter((u) => p.uebungen[u.id]).length;
           const geloest = liste.filter((u) => p.uebungen[u.id]?.geloest).length;
@@ -259,12 +265,12 @@
     for (const e of eintraege) {
       const test = e.art === "test";
       const lw = lwVon(e);
-      html += `<section class="karte"><h3>${test ? "🎯 " : ""}${esc(test ? e.titel : `Übung ${e.aufgabe}: ${e.titel}`)} ${test ? "" : `<span class="sterne">${"★".repeat(e.niveau)}</span>`} · ${e.punkte}/${e.max} Punkte (${prozentVon(e)} %)${e.durchgang > 1 ? ` · ${e.durchgang}. Durchgang` : ""}${lw ? ' · <span class="lw-marke">Lösungsweg angesehen</span>' : ""}</h3>
+      html += `<section class="karte"><h3>${test ? "🎯 " : ""}${esc(test || istErkundung(e) ? e.titel : `Übung ${e.aufgabe}: ${e.titel}`)} ${test ? "" : `<span class="sterne">${"★".repeat(e.niveau)}</span>`} · ${istErkundung(e) ? `${e.punkte} von ${e.max} Schritten ohne Auflösung` : `${e.punkte}/${e.max} Punkte (${prozentVon(e)} %)`}${e.durchgang > 1 ? ` · ${e.durchgang}. Durchgang` : ""}${lw ? ' · <span class="lw-marke">Lösungsweg angesehen</span>' : ""}</h3>
         <p class="klein">${new Date(e.zeit).toLocaleString("de-DE")}</p>
         <div class="tabelle-huelle"><table><thead><tr><th>Teil</th>${test ? "<th>Frage</th><th>Soll</th>" : "<th>Thema</th>"}<th>Ergebnis</th>${test ? "" : "<th>Versuche</th><th>Hilfen</th>"}<th>Eingaben</th></tr></thead><tbody>` +
         (e.teile || []).map((t) => {
-          const erg = t.lw ? ["schlecht", "Lösungsweg"] : t.richtig ? ["gut", "richtig"] : ["schlecht", "falsch"];
-          return `<tr><td>${esc(t.id)}</td>${test ? `<td>${esc(t.frage || THEMEN[t.thema]?.name || t.thema)}</td><td>${esc(t.soll || "")}</td>` : `<td>${esc(THEMEN[t.thema]?.name || t.thema)}</td>`}<td class="zelle ${erg[0]}">${erg[1]}</td>${test ? "" : `<td>${t.versuche}</td><td>${t.hilfen}</td>`}<td>${(t.eingaben || []).map((x) => eingabeText(e, t, x)).join(" → ") || "–"}</td></tr>`;
+          const erg = t.lw ? ["schlecht", "Lösungsweg"] : istErkundung(e) ? (t.richtig ? ["gut", "bearbeitet"] : ["mittel", "Auflösung angesehen"]) : t.richtig ? ["gut", "richtig"] : ["schlecht", "falsch"];
+          return `<tr><td>${esc(t.id)}</td>${test ? `<td>${esc(t.frage || THEMEN[t.thema]?.name || t.thema)}</td><td>${esc(t.soll || "")}</td>` : `<td>${esc(istErkundung(e) ? ERKUNDUNGEN.find((x) => x.id === String(e.aufgabe))?.schritte.find((x) => x.id === t.id)?.phase || "" : THEMEN[t.thema]?.name || t.thema)}</td>`}<td class="zelle ${erg[0]}">${erg[1]}</td>${test ? "" : `<td>${t.versuche}</td><td>${t.hilfen}</td>`}<td>${(t.eingaben || []).map((x) => eingabeText(e, t, x)).join(" → ") || "–"}</td></tr>`;
         }).join("") + `</tbody></table></div></section>`;
     }
     wurzel.innerHTML = html;
@@ -287,7 +293,7 @@
 
   function csvExport() {
     const zeilen = [["Zeit", "Name", "Geraet", "Art", "Abschnitt", "Aufgabe", "Titel", "Niveau", "Durchgang", "Punkte", "Max", "Prozent", "Loesungswege", "Teilaufgaben (richtig/Versuche/Hilfen, LW = Loesungsweg)", "Wiederholen"]];
-    for (const e of daten) zeilen.push([e.zeit, e.name, e.schuelerId, e.art === "test" ? "Test" : "Uebung", e.abschnitt, e.aufgabe, e.titel, e.niveau, e.durchgang, e.punkte, e.max, prozentVon(e), lwVon(e),
+    for (const e of daten) zeilen.push([e.zeit, e.name, e.schuelerId, e.art === "test" ? "Test" : istErkundung(e) ? "Erkundung" : "Uebung", e.abschnitt, e.aufgabe, e.titel, e.niveau, e.durchgang, e.punkte, e.max, prozentVon(e), lwVon(e),
       (e.teile || []).map((t) => `${t.id}:${t.richtig ? "r" : "f"}/${t.versuche}/${t.hilfen}${t.lw ? "/LW" : ""}`).join(" "), (e.wiederholen || []).join(" ")]);
     const csv = "﻿" + zeilen.map((z) => z.map((f) => `"${String(f ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
     const a = document.createElement("a");

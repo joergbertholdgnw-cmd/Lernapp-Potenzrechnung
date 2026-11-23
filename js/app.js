@@ -30,7 +30,7 @@
 
   function neuerStand(name) {
     const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 8);
-    return { name, id, uebungen: {}, tests: {}, themaFehler: {}, training: {} };
+    return { name, id, uebungen: {}, tests: {}, themaFehler: {}, training: {}, erkundungen: {} };
   }
   function uebungStand(uid) {
     if (!stand.uebungen[uid]) stand.uebungen[uid] = { teile: {}, abgeschlossen: false, durchgang: 1 };
@@ -84,6 +84,7 @@
       const fehlt = ABSCHNITTE.filter((a) => !(stand.tests[a.id]?.verlauf || []).some((p) => p >= 50));
       return fehlt.length ? `Den Abschlusstest kannst du schreiben, sobald du in jedem Abschnittstest mindestens 50 % erreicht hast. Noch offen: ${fehlt.map((a) => "Abschnitt " + a.nr).join(", ")}.` : "";
     }
+    if (K.ERKUNDUNG_VOR_TEST && ab !== EINGANG.id && !Erkunden.kernFertig(ab)) return "Schließe zuerst die Erkundung „Für alle“ in diesem Abschnitt ab.";
     const offen = uebungenVon(ab).filter((u) => u.niveau <= 2 && !stand.uebungen[u.id]?.abgeschlossen);
     return offen.length ? `Bearbeite zuerst die Übungen ${offen.map((u) => u.id.split("-")[1]).join(", ")} dieses Abschnitts (★ und ★★). Dann wird der Test freigeschaltet.` : "";
   }
@@ -154,7 +155,7 @@
     app.innerHTML = `
       <section class="karte start">
         <h1>Rechnen mit Potenzen</h1>
-        <p class="lead">Vier Abschnitte: negative Exponenten, Zehnerpotenzen, rationale Exponenten und Potenzgesetze. Du startest mit einem kurzen Eingangstest zum Vorwissen. In jedem Abschnitt findest du Merkwissen, Übungen mit Hilfen und am Ende einen Test zur Selbstkontrolle.</p>
+        <p class="lead">Vier Abschnitte: negative Exponenten, Zehnerpotenzen, rationale Exponenten und Potenzgesetze. Du startest mit einem kurzen Eingangstest zum Vorwissen. In jedem Abschnitt findest du zuerst selbst etwas heraus (🔍 Erkundung), dann folgen Merkwissen, Übungen mit Hilfen und ein Test zur Selbstkontrolle.</p>
         <ul class="legende">
           <li><b>★</b> Basis: Grundaufgaben</li>
           <li><b>★★</b> Standard: Aufgaben, die mehrere Schritte brauchen</li>
@@ -215,6 +216,11 @@
           for (const t of e.teile || []) { const x = THEMEN[t.thema]?.abschnitt; if (x) ts.proAbschnitt[x] = (ts.proAbschnitt[x] || 0) + (t.richtig ? 1 : 0); }
         }
         for (const t of e.teile || []) if (!t.richtig && THEMEN[t.thema]) stand.themaFehler[t.thema] = (stand.themaFehler[t.thema] || 0) + 1;
+        continue;
+      }
+      // Erkundung: gilt nach neuer Anmeldung als erledigt; eigene Texte liegen nicht auf dem Server
+      if (ERKUNDUNGEN.some((x) => x.id === String(e.aufgabe))) {
+        stand.erkundungen[String(e.aufgabe)] = { schritte: {}, abgeschlossen: false, schonFertig: true, durchgang: (Number(e.durchgang) || 1) + 1 };
         continue;
       }
       const u = UEBUNGEN.find((x) => x.id === String(e.aufgabe));
@@ -328,8 +334,16 @@
       <section class="karte">
         <p class="klein">Abschnitt ${a.nr}</p>
         <h1>${esc(a.titel)}</h1>
-        <div class="merke">${a.merke}</div>
       </section>
+      <section class="karte erkunden-karte">
+        <h2>🔍 Selbst herausfinden</h2>
+        <p>${Erkunden.kernFertig(ab) ? "Die Erkundung für alle hast du abgeschlossen. Wenn du weiterforschen willst, wähle einen freiwilligen Auftrag." : "Beginne mit der Erkundung „Für alle“: Finde die Regel selbst, bevor du sie im Merkwissen nachliest."}</p>
+        <div class="raster">${Erkunden.kacheln(ab)}</div>
+      </section>
+      <details class="karte merkwissen-klappe" ${Erkunden.kernFertig(ab) ? "open" : ""}>
+        <summary><b>📘 Merkwissen</b>${Erkunden.kernFertig(ab) ? "" : ' <span class="klein">– am besten erst erkunden, dann nachlesen</span>'}</summary>
+        <div class="merke">${a.merke}</div>
+      </details>
       <h2>Übungen</h2><div class="raster">`;
     for (const u of uebungenVon(ab)) {
       const s = stand.uebungen[u.id];
@@ -358,6 +372,7 @@
     app.innerHTML = html;
     kopfVerdrahten(zeigeUebersicht);
     app.querySelectorAll("[data-uebung]").forEach((k) => k.addEventListener("click", () => zeigeUebung(k.dataset.uebung)));
+    app.querySelectorAll("[data-erkundung]").forEach((b) => b.addEventListener("click", () => Erkunden.zeige(b.dataset.erkundung)));
     document.getElementById("testStarten")?.addEventListener("click", () => zeigeTest(ab));
     verdrahteTraining(app);
     window.scrollTo(0, 0);
@@ -775,6 +790,7 @@
     }
     const lA = letzterTest(ABSCHLUSS.id);
     html += `<h3>Abschlusstest – ${abschlussBeherrscht() ? "✓ bestanden" : lA === null ? "noch nicht geschrieben" : `noch nicht bestanden (letzter Test ${lA} %)`}</h3>
+      <h3>Erkundungen</h3><p>${ERKUNDUNGEN.map((e) => `${Erkunden.erledigt(e.id) ? "✓" : "–"} ${e.titel}`).join(" · ")}</p>
       <div class="knopfreihe"><button class="knopf haupt" id="drucken">🖨 Drucken oder als PDF speichern</button></div></article>`;
     app.innerHTML = html;
     kopfVerdrahten(zeigeUebersicht);
@@ -805,7 +821,7 @@
     o.className = "overlay";
     o.innerHTML = `<div class="overlay-box" role="dialog" aria-modal="true">
       <h2>Abmelden?</h2>
-      <p>Deine abgeschlossenen Übungen und Tests sind bei deiner Lehrkraft gespeichert. Auf diesem Gerät wird dein Fortschritt gelöscht, damit die nächste Person neu beginnen kann.</p>
+      <p>Deine abgeschlossenen Übungen und Tests sind bei deiner Lehrkraft gespeichert. Auf diesem Gerät wird dein Fortschritt gelöscht, damit die nächste Person neu beginnen kann. Auch deine eigenen Texte aus den Erkundungen werden gelöscht; übertrage sie vorher ins Heft.</p>
       ${wartend ? `<p class="hinweis-demo">${wartend} Ergebnis(se) warten noch auf Internet. Sie bleiben auf diesem Gerät und werden automatisch nachgeschickt.</p>` : ""}
       <div class="knopfreihe"><button class="knopf haupt" id="abmeldenJa">Ja, abmelden</button>
       <button class="knopf leise schliessen">Abbrechen</button></div></div>`;
@@ -847,6 +863,13 @@
   }
 
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelector(".overlay")?.remove(); });
+
+  // ───────────── Erkundungen ─────────────
+  const Erkunden = ErkundenAnsicht({
+    app, esc, toast, reihenfolge, sendestatus, speichern, kopfVerdrahten, zeigeAbschnitt, stand: () => stand,
+    kopf: (a) => kopf(abschnittName(a)), abschnitt: (ab) => ABSCHNITTE.find((x) => x.id === ab),
+    wiederholen: () => Object.entries(stand.themaFehler).filter(([, n]) => n >= K.WIEDERHOLUNG_AB).map(([th]) => th)
+  });
 
   // ───────────── Start ─────────────
   Speicher.nachsenden().then((n) => { if (n) toast(`${n} gemerkte(s) Ergebnis(se) nachgeschickt.`); });
