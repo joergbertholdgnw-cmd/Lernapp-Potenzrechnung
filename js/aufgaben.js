@@ -711,40 +711,96 @@
   const ggT = (a, b) => (b ? ggT(b, a % b) : Math.abs(a));
   function kuerze(z, n) { const g = ggT(z, n); return n / g < 0 ? [-z / g, -n / g] : [z / g, n / g]; }
 
+  // Jede Testfrage trägt einen Lösungsweg (weg) und, wo es einen typischen Fehler gibt, eine gezielte Rückmeldung (fehler).
+  // Beides nutzt vor allem das Training; im Test erscheint der Weg erst nach der Abgabe.
+  const F = (wert, text) => ({ wert, text });
+  const faktoren = (b, n) => Array(n).fill(b).join(" · ");
+  const ZAHLWORT = { [-9]: "ein Milliardstel", [-6]: "ein Millionstel", [-3]: "ein Tausendstel", 3: "tausend", 6: "eine Million", 9: "eine Milliarde", 12: "eine Billion" };
+  const KEHRWERT = "Ein negativer Exponent bedeutet Kehrwert, nicht negative Zahl.";
   const TESTS = {
     // Eingangstest: sechs Fragen zum Vorwissen aus Klasse 9 (Gutachten M-C3)
     0: function (r) {
       const w = (l) => l[Math.floor(r() * l.length)];
       const f = [];
-      { const [b, n] = w([[2, 5], [6, 3], [3, 3], [3, 4], [4, 3], [5, 3], [10, 4], [2, 7], [7, 2]]); f.push({ thema: "vw_pot", text: P(b, n), wert: b ** n, pruef: `I(${b})**${n}` }); }
-      { const b = w([2, 3, 4, 5]), n = w([2, 3]), mitKlammer = r() < 0.5;
-        f.push({ thema: "vw_pot", text: mitKlammer ? P(`(−${b})`, n) : `−${P(b, n)}`, wert: mitKlammer ? (-b) ** n : -(b ** n), pruef: mitKlammer ? `I(-${b})**${n}` : `-I(${b})**${n}` }); }
-      { const k = w([7, 8, 9, 11, 12, 13, 14, 15, 16]); f.push({ thema: "vw_wurzel", text: W(2, k * k), wert: k, pruef: `sqrt(${k * k})` }); }
+      { const [b, n] = w([[2, 5], [6, 3], [3, 3], [3, 4], [4, 3], [5, 3], [10, 4], [2, 7], [7, 2]]);
+        f.push({ thema: "vw_pot", text: P(b, n), wert: b ** n, pruef: `I(${b})**${n}`,
+          fehler: [F(b * n, `${P(b, n)} ist nicht ${b} · ${n}: Der Exponent zählt, wie oft ${b} als Faktor vorkommt.`)],
+          weg: `${P(b, n)} = ${faktoren(b, n)} = ${zf(b ** n)}` }); }
+      { const b = w([2, 3, 4, 5]), n = w([2, 3]), mitKlammer = r() < 0.5, wert = mitKlammer ? (-b) ** n : -(b ** n);
+        f.push({ thema: "vw_pot", text: mitKlammer ? P(`(−${b})`, n) : `−${P(b, n)}`, wert, pruef: mitKlammer ? `I(-${b})**${n}` : `-I(${b})**${n}`,
+          fehler: [F(-wert, mitKlammer ? `Die Klammer gehört zur Basis: ${n === 2 ? "Zwei negative Faktoren ergeben etwas Positives." : "Drei negative Faktoren ergeben etwas Negatives."}` : `Ohne Klammer gehört das Minus nicht zur Basis: Erst ${P(b, n)} berechnen, dann das Minus davor.`)],
+          weg: mitKlammer ? `${P(`(−${b})`, n)} = ${faktoren(`(−${b})`, n)} = ${mz(wert)}` : `−${P(b, n)} = −(${faktoren(b, n)}) = ${mz(wert)}` }); }
+      { const k = w([7, 8, 9, 11, 12, 13, 14, 15, 16]);
+        f.push({ thema: "vw_wurzel", text: W(2, k * k), wert: k, pruef: `sqrt(${k * k})`,
+          fehler: [F((k * k) / 2, "Die Wurzel ist nicht die Hälfte. Gesucht ist die Zahl, die mit sich selbst multipliziert die Zahl unter der Wurzel ergibt.")],
+          weg: `${W(2, k * k)} = ${k}, denn ${k} · ${k} = ${k * k}` }); }
       { const [p, q] = w([[3, 4], [2, 5], [5, 6], [4, 7], [3, 8], [7, 9], [1, 6], [9, 10]]);
-        f.push({ thema: "vw_wurzel", text: W(2, B(p * p, q * q)) + ` <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: p / q, loesung: bruchText(p, q), pruef: `sqrt(R(${p * p},${q * q}))` }); }
+        f.push({ thema: "vw_wurzel", text: W(2, B(p * p, q * q)) + ` <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: p / q, loesung: bruchText(p, q), pruef: `sqrt(R(${p * p},${q * q}))`,
+          fehler: [F((p * p) / (q * q) / 2, "Die Wurzel ist nicht die Hälfte. Ziehe die Wurzel aus Zähler und Nenner einzeln.")],
+          weg: `${W(2, B(p * p, q * q))} = ${B(W(2, p * p), W(2, q * q))} = ${B(p, q)}` }); }
       { const [a, b, c, d] = w([[2, 3, 9, 4], [3, 5, 10, 9], [4, 7, 21, 8], [5, 6, 3, 10], [2, 9, 3, 4], [6, 7, 14, 9], [3, 8, 4, 9], [5, 12, 4, 15]]); const [z, n] = kuerze(a * c, b * d);
-        f.push({ thema: "vw_bruch", text: `${B(a, b)} · ${B(c, d)} <span class="klein">Gib das Ergebnis als gekürzten Bruch an.</span>`, exakt: true, wert: (a * c) / (b * d), loesung: bruchText(z, n), pruef: `R(${a},${b})*R(${c},${d})` }); }
+        f.push({ thema: "vw_bruch", text: `${B(a, b)} · ${B(c, d)} <span class="klein">Gib das Ergebnis als gekürzten Bruch an.</span>`, exakt: true, wert: (a * c) / (b * d), loesung: bruchText(z, n), pruef: `R(${a},${b})*R(${c},${d})`,
+          fehler: [F((a + c) / (b + d), "Beim Multiplizieren werden Zähler mit Zähler und Nenner mit Nenner multipliziert, nicht addiert.")],
+          weg: `${B(a, b)} · ${B(c, d)} = ${B(`${a} · ${c}`, `${b} · ${d}`)} = ${B(a * c, b * d)} = ${B(z, n)}` }); }
       { const [p, q] = w([[2, 3], [3, 4], [2, 5], [3, 5], [4, 5], [1, 3], [5, 6], [3, 7]]), n = w([2, 3]);
-        f.push({ thema: "vw_bruch", text: `${P(`(${B(p, q)})`, n)} <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: p ** n / q ** n, loesung: bruchText(p ** n, q ** n), pruef: `R(${p},${q})**${n}` }); }
+        f.push({ thema: "vw_bruch", text: `${P(`(${B(p, q)})`, n)} <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: p ** n / q ** n, loesung: bruchText(p ** n, q ** n), pruef: `R(${p},${q})**${n}`,
+          fehler: [F(p ** n / q, "Auch der Nenner wird potenziert.")].filter((x) => p !== 1 || q !== 1),
+          weg: `${P(`(${B(p, q)})`, n)} = ${B(P(p, n), P(q, n))} = ${B(p ** n, q ** n)}` }); }
       return f;
     },
     1: function (r) {
       const w = (l) => l[Math.floor(r() * l.length)];
       const f = [];
-      { const b = w([2, 3, 4, 5]), n = w([3, 4, 5]); f.push({ thema: "nat", kern: `nat${b}|${n}`, text: `${P(`(−${b})`, n)}`, wert: (-b) ** n, pruef: `I(-${b})**${n}` }); }
-      { const b = w([2, 3, 4, 5, 6, 7]), n = w([2, 4]); f.push({ thema: "nat", kern: `nat${b}|${n}`, text: `−${P(b, n)}`, wert: -(b ** n), pruef: `-I(${b})**${n}` }); }
-      { const b = w([2, 3, 4, 5, 6]), n = w([2, 3]); f.push({ thema: "neg", kern: `neg${b}|${n}`, text: `${P(b, -n)} <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: 1 / b ** n, loesung: `1/${b ** n}`, pruef: `I(${b})**-${n}` }); }
+      { const b = w([2, 3, 4, 5]), n = w([3, 4, 5]), wert = (-b) ** n;
+        f.push({ thema: "nat", kern: `nat${b}|${n}`, text: `${P(`(−${b})`, n)}`, wert, pruef: `I(-${b})**${n}`,
+          fehler: [F(-wert, `Zähle die negativen Faktoren: ${n} ist ${n % 2 ? "ungerade, das Ergebnis ist negativ" : "gerade, das Ergebnis ist positiv"}.`), F(-b * n, "Der Exponent zählt die Faktoren, er wird nicht mit der Basis multipliziert.")],
+          weg: `${P(`(−${b})`, n)} = ${faktoren(`(−${b})`, n)} = ${mz(zf(wert))}` }); }
+      { const b = w([2, 3, 4, 5, 6, 7]), n = w([2, 4]);
+        f.push({ thema: "nat", kern: `nat${b}|${n}`, text: `−${P(b, n)}`, wert: -(b ** n), pruef: `-I(${b})**${n}`,
+          fehler: [F(b ** n, `Ohne Klammer gehört das Minus nicht zur Basis: −${P(b, n)} = −(${P(b, n)}).`)],
+          weg: `−${P(b, n)} = −(${faktoren(b, n)}) = ${mz(-(b ** n))}` }); }
+      { const b = w([2, 3, 4, 5, 6]), n = w([2, 3]);
+        f.push({ thema: "neg", kern: `neg${b}|${n}`, text: `${P(b, -n)} <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: 1 / b ** n, loesung: `1/${b ** n}`, pruef: `I(${b})**-${n}`,
+          fehler: [F(-(b ** n), KEHRWERT), F(-b * n, `${P(b, -n)} ist nicht ${b} · (−${n}).`)],
+          weg: `${P(b, -n)} = ${B(1, P(b, n))} = ${B(1, b ** n)}` }); }
       { const [p, q] = w([[2, 3], [3, 4], [2, 5], [3, 5], [4, 5]]), n = w([2, 3]); const [z, m] = [q ** n, p ** n];
-        f.push({ thema: "neg", text: `${P(`(${B(p, q)})`, -n)} <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: z / m, loesung: `${bruchText(z, m)}`, pruef: `R(${p},${q})**-${n}` }); }
-      { const b = w([2, 3, 4, 5, 6, 8, 9, 10, 12]); const [z, n] = kuerze(b + 1, b);
-        f.push({ thema: "null", text: `${P(b, 0)} + ${P(b, -1)} <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: (b + 1) / b, loesung: bruchText(z, n), pruef: `I(${b})**0 + I(${b})**-1` }); }
-      { const k = w([2, 3, 4, 6, 7, 8, 9, 10]); f.push({ thema: "neg", kern: `neg2|${k}`, text: `Gib ${B(1, 2 ** k)} als Potenz mit der Basis 2 an.`, vor: "2 hoch", wert: -k, pruef: `log(R(1,${2 ** k}),2)` }); }
-      { const [name, e] = w([["Mikrogramm (µg)", -6], ["Nanometer (nm)", -9], ["Milligramm (mg)", -3], ["Gigabyte (GB)", 9], ["Megahertz (MHz)", 6], ["Kilometer (km)", 3], ["Mikrosekunde (µs)", -6], ["Terabyte (TB)", 12], ["Millisekunde (ms)", -3]]);
+        f.push({ thema: "neg", text: `${P(`(${B(p, q)})`, -n)} <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: z / m, loesung: `${bruchText(z, m)}`, pruef: `R(${p},${q})**-${n}`,
+          fehler: [F(m / z, "Der negative Exponent verlangt den Kehrwert des Bruchs.")],
+          weg: `${P(`(${B(p, q)})`, -n)} = ${P(`(${B(q, p)})`, n)} = ${B(z, m)}` }); }
+      // Exponent null in vier Formen (Gutachten Motivation B1)
+      { const b = w([2, 3, 4, 5, 6, 8, 9, 10, 12]), form = w([0, 0, 1, 2, 3]);
+        if (form === 0) { const [z, n] = kuerze(b + 1, b);
+          f.push({ thema: "null", kern: `null${b}`, text: `${P(b, 0)} + ${P(b, -1)} <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: (b + 1) / b, loesung: bruchText(z, n), pruef: `I(${b})**0 + I(${b})**-1`,
+            fehler: [F(1 / b, `${P(b, 0)} ist 1, nicht 0.`), F(b + 1 / b, `${P(b, 0)} ist 1, nicht ${b}.`)],
+            weg: `${P(b, 0)} + ${P(b, -1)} = 1 + ${B(1, b)} = ${B(z, n)}` }); }
+        else if (form === 1) f.push({ thema: "null", kern: `null${b}`, text: P(`(−${b})`, 0), wert: 1, pruef: `I(-${b})**0`,
+          fehler: [F(-1, "Die Klammer gehört zur Basis. Jede Zahl außer 0 hoch 0 ergibt 1, auch eine negative."), F(0, "Eine Potenz mit dem Exponenten 0 ist 1, nicht 0.")],
+          weg: `${P(`(−${b})`, 0)} = 1, denn a<sup>0</sup> = 1 für jede Zahl a ≠ 0` });
+        else if (form === 2) f.push({ thema: "null", kern: `null${b}`, text: `−${P(b, 0)}`, wert: -1, pruef: `-I(${b})**0`,
+          fehler: [F(1, `Ohne Klammer gehört das Minus nicht zur Basis: −${P(b, 0)} = −(${P(b, 0)}).`), F(0, "Eine Potenz mit dem Exponenten 0 ist 1, nicht 0.")],
+          weg: `−${P(b, 0)} = −(${P(b, 0)}) = −1` });
+        else { const [z, n] = kuerze(b - 1, b);
+          f.push({ thema: "null", kern: `null${b}`, text: `${P(b, 0)} − ${P(b, -1)} <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: (b - 1) / b, loesung: bruchText(z, n), pruef: `I(${b})**0 - I(${b})**-1`,
+            fehler: [F(-1 / b, `${P(b, 0)} ist 1, nicht 0.`), F(b - 1 / b, `${P(b, 0)} ist 1, nicht ${b}.`)],
+            weg: `${P(b, 0)} − ${P(b, -1)} = 1 − ${B(1, b)} = ${B(z, n)}` }); } }
+      { const k = w([2, 3, 4, 6, 7, 8, 9, 10]);
+        f.push({ thema: "neg", kern: `neg2|${k}`, text: `Gib ${B(1, 2 ** k)} als Potenz mit der Basis 2 an.`, vor: "2 hoch", wert: -k, pruef: `log(R(1,${2 ** k}),2)`,
+          fehler: [F(k, `${B(1, 2 ** k)} ist kleiner als 1. Der Exponent muss deshalb negativ sein.`)],
+          weg: `${2 ** k} = ${P(2, k)}, also ${B(1, 2 ** k)} = ${B(1, P(2, k))} = ${P(2, -k)}` }); }
+      // Zehnerpotenzen: Vorsilbe oder Dezimalzahl
+      if (r() < 0.5) { const [name, e] = w([["Mikrogramm (µg)", -6], ["Nanometer (nm)", -9], ["Milligramm (mg)", -3], ["Gigabyte (GB)", 9], ["Megahertz (MHz)", 6], ["Kilometer (km)", 3], ["Mikrosekunde (µs)", -6], ["Terabyte (TB)", 12], ["Millisekunde (ms)", -3]]);
         const einheit = name.match(/\((.+)\)/)[1].replace(/^(µ|n|m|G|M|k|T)/, "");
-        f.push({ thema: "zehn", text: `1 ${name} = 10<sup>?</sup> ${einheit}`, vor: "10 hoch", wert: e, pruef: `${e}` }); }
+        f.push({ thema: "zehn", text: `1 ${name} = 10<sup>?</sup> ${einheit}`, vor: "10 hoch", wert: e, pruef: `${e}`,
+          fehler: [F(-e, e < 0 ? `Ein ${name.split(" ")[0]} ist kleiner als 1 ${einheit}. Der Exponent ist negativ.` : `Ein ${name.split(" ")[0]} ist größer als 1 ${einheit}. Der Exponent ist positiv.`)],
+          weg: `1 ${name.split(" ")[1].slice(1, -1)} = ${P(10, e)} ${einheit}, also ${ZAHLWORT[e]} ${einheit}` }); }
+      else { const e = w([-5, -4, -3, -2, 4, 5, 6, 7]);
+        f.push({ thema: "zehn", text: `Gib ${zf(10 ** e, 9)} als Zehnerpotenz an.`, vor: "10 hoch", wert: e, pruef: `log(nsimplify(${10 ** e}),10)`,
+          fehler: [F(-e, e < 0 ? "Die Zahl ist kleiner als 1. Der Exponent ist negativ." : "Die Zahl ist größer als 1. Der Exponent ist positiv."), F(e < 0 ? e + 1 : e - 1, e < 0 ? "Zähle die Nachkommastellen bis einschließlich der 1." : "Zähle die Nullen nach der 1.")],
+          weg: e < 0 ? `${zf(10 ** e, 9)}: Die 1 steht an der ${-e}. Nachkommastelle, also ${P(10, e)}.` : `${zf(10 ** e)}: eine 1 mit ${e} Nullen, also ${P(10, e)}.` }); }
       { const b = w([2, 4, 5, 10]), n = w([2, 3]);
         f.push(mische(r, { thema: "neg", kern: `neg${b}|${n}`, typ: "auswahl", text: `Entscheide, welche Aussage über ${P(b, -n)} richtig ist.`,
-          optionen: [`${P(b, -n)} = ${B(1, b ** n)}`, `${P(b, -n)} = −${b ** n}`, `${P(b, -n)} = −${B(1, b ** n)}`, `${P(b, -n)} = ${B(1, `${b} · ${n}`)}`] })); }
+          optionen: [`${P(b, -n)} = ${B(1, b ** n)}`, `${P(b, -n)} = −${b ** n}`, `${P(b, -n)} = −${B(1, b ** n)}`, `${P(b, -n)} = ${B(1, `${b} · ${n}`)}`],
+          weg: `${P(b, -n)} ist der Kehrwert von ${P(b, n)} = ${b ** n}. Der Wert ist positiv: ${B(1, b ** n)}.` })); }
       return f;
     },
     2: function (r) {
@@ -754,66 +810,125 @@
       // Ziffernfolge mit zwei bis drei geltenden Ziffern
       const vorfaktor = () => { const z = ganz(11, 99) ; const v = z % 10 === 0 ? z + 1 : z; return v / 10; };
       { const a = vorfaktor(), n = ganz(4, 7); const x = Math.round(a * 10 ** n);
-        f.push({ thema: "gross", kern: `v${a}`, typ: "wiss", text: zf(x), wert: x, pruef: `${x}` }); }
+        f.push({ thema: "gross", kern: `v${a}`, typ: "wiss", text: zf(x), wert: x, pruef: `${x}`,
+          weg: `Komma so setzen, dass genau eine Ziffer davor steht: ${zf(a)}. Von dort wandert es ${n} Stellen nach rechts bis ${zf(x)}, also ${WS(a, n)}.` }); }
       { const a = vorfaktor(), n = ganz(3, 6); const z = Math.round(a * 10); const x = z / 10 ** (n + 1);
-        f.push({ thema: "klein", kern: `v${a}`, typ: "wiss", text: zf(x, 12), wert: x, pruef: `R(${z},10**${n + 1})` }); }
+        f.push({ thema: "klein", kern: `v${a}`, typ: "wiss", text: zf(x, 12), wert: x, pruef: `R(${z},10**${n + 1})`,
+          weg: `Komma hinter die erste Ziffer ungleich 0 setzen: ${zf(a)}. Von dort wandert es ${n} Stellen nach links bis ${zf(x, 12)}, also ${WS(a, -n)}.` }); }
       { const a = vorfaktor(), n = ganz(4, 6); const z = Math.round(a * 10); const x = z * 10 ** (n - 1);
-        f.push({ thema: "gross", kern: `v${a}`, text: `Gib ${WS(a, n)} ohne Zehnerpotenz an.`, wert: x, loesung: zf(x), pruef: `R(${z},10)*10**${n}` }); }
+        f.push({ thema: "gross", kern: `v${a}`, text: `Gib ${WS(a, n)} ohne Zehnerpotenz an.`, wert: x, loesung: zf(x), pruef: `R(${z},10)*10**${n}`,
+          fehler: [F(x / 10, `Das Komma muss um ${n} Stellen wandern, nicht um ${n - 1}.`), F(x * 10, `Das Komma muss um ${n} Stellen wandern, nicht um ${n + 1}.`)],
+          weg: `Komma von ${zf(a)} um ${n} Stellen nach rechts: ${zf(x)}` }); }
       { const a = vorfaktor(), n = ganz(2, 4); const z = Math.round(a * 10); const x = z / 10 ** (n + 1);
-        f.push({ thema: "klein", kern: `v${a}`, text: `Gib ${WS(a, -n)} als Dezimalzahl an.`, wert: x, loesung: zf(x, 12), pruef: `R(${z},10)*I(10)**-${n}` }); }
+        f.push({ thema: "klein", kern: `v${a}`, text: `Gib ${WS(a, -n)} als Dezimalzahl an.`, wert: x, loesung: zf(x, 12), pruef: `R(${z},10)*I(10)**-${n}`,
+          fehler: [F(x * 10, `Das Komma muss um ${n} Stellen wandern, nicht um ${n - 1}.`), F(x / 10, `Das Komma muss um ${n} Stellen wandern, nicht um ${n + 1}.`), F(a * 10 ** n, "Bei einem negativen Exponenten wandert das Komma nach links.")],
+          weg: `Komma von ${zf(a)} um ${n} Stellen nach links: ${zf(x, 12)}` }); }
       { const [vs, e] = w([["µm", -6], ["nm", -9], ["mm", -3]]); const z = ganz(2, 9) * 10 + ganz(1, 9); const x = z * 10 ** e;
-        f.push({ thema: "einheit", typ: "wiss", text: `Gib ${z} ${vs} in Metern an.`, einheit: "m", wert: x, pruef: `${z}*I(10)**(${e})` }); }
-      { const a = ganz(2, 4), b = ganz(2, 4), m = ganz(3, 8), n = ganz(2, 6);
-        f.push({ thema: "sach", typ: "wiss", text: `(${a} · ${P(10, m)}) · (${b} · ${P(10, n)})`, wert: a * b * 10 ** (m + n), pruef: `${a}*10**${m}*${b}*10**${n}` }); }
+        f.push({ thema: "einheit", typ: "wiss", text: `Gib ${z} ${vs} in Metern an.`, einheit: "m", wert: x, pruef: `${z}*I(10)**(${e})`,
+          weg: `${z} ${vs} = ${z} · ${P(10, e)} m = ${zf(z / 10)} · ${P(10, 1)} · ${P(10, e)} m = ${WS(z / 10, e + 1)} m` }); }
+      { const a = ganz(2, 4), b = ganz(2, 4), m = ganz(3, 8), n = ganz(2, 6), p = a * b;
+        f.push({ thema: "sach", typ: "wiss", text: `(${a} · ${P(10, m)}) · (${b} · ${P(10, n)})`, wert: a * b * 10 ** (m + n), pruef: `${a}*10**${m}*${b}*10**${n}`,
+          weg: `Vorfaktoren und Zehnerpotenzen getrennt: ${a} · ${b} = ${p}, ${P(10, m)} · ${P(10, n)} = ${P(10, m + n)}. ${p >= 10 ? `${p} · ${P(10, m + n)} = ${WS(p / 10, m + n + 1)}` : WS(p, m + n)}` }); }
       { const k = ganz(1, 3), m = ganz(7, 9); const s = 3 * k;
-        f.push({ thema: "sach", typ: "wiss", text: `Eine Raumsonde ist ${s} · ${P(10, m)} km von der Erde entfernt. Berechne, wie viele Sekunden ein Funksignal (Lichtgeschwindigkeit 3 · ${P(10, 5)} km/s) bis zur Erde braucht.`, einheit: "s", wert: k * 10 ** (m - 5), pruef: `${s}*10**${m}/(3*10**5)` }); }
+        f.push({ thema: "sach", typ: "wiss", text: `Eine Raumsonde ist ${s} · ${P(10, m)} km von der Erde entfernt. Berechne, wie viele Sekunden ein Funksignal (Lichtgeschwindigkeit 3 · ${P(10, 5)} km/s) bis zur Erde braucht.`, einheit: "s", wert: k * 10 ** (m - 5), pruef: `${s}*10**${m}/(3*10**5)`,
+          weg: `Zeit = Strecke : Geschwindigkeit = ${B(`${s} · ${P(10, m)}`, `3 · ${P(10, 5)}`)} s = ${k} · ${P(10, m - 5)} s` }); }
       { const [anteil, e] = w([["ppm", -6], ["ppb", -9]]); const z = ganz(2, 9);
-        f.push({ thema: "einheit", text: `Ein Anteil von ${z} ${anteil} entspricht ${z} · ${P(10, "?")}. Gib den Exponenten an.`, vor: "10 hoch", wert: e, pruef: `${e}` }); }
+        f.push({ thema: "einheit", text: `Ein Anteil von ${z} ${anteil} entspricht ${z} · ${P(10, "?")}. Gib den Exponenten an.`, vor: "10 hoch", wert: e, pruef: `${e}`,
+          fehler: [F(-e, "Ein Anteil ist kleiner als 1. Der Exponent ist negativ.")],
+          weg: `1 ${anteil} = ${anteil === "ppm" ? "ein Millionstel" : "ein Milliardstel"} = ${P(10, e)}, also ${z} ${anteil} = ${z} · ${P(10, e)}` }); }
       return f;
     },
     3: function (r) {
       const w = (l) => l[Math.floor(r() * l.length)];
       const f = [];
-      { const [n, b] = w([[3, 3], [3, 4], [3, 5], [3, 7], [4, 2], [4, 3], [4, 4], [5, 3], [3, 10], [4, 10]]); f.push({ thema: "wurzel", kern: `pot${b ** n}|1|${n}`, text: W(n, b ** n), wert: b, pruef: `root(${b ** n},${n})` }); }
-      { const [a, n] = w([[49, 2], [64, 3], [81, 4], [32, 5], [1000, 3], [8, 3], [243, 5], [16, 4], [343, 3]]); f.push({ thema: "stamm", kern: `pot${a}|1|${n}`, text: P(zf(a), `1/${n}`), wert: Math.round(a ** (1 / n)), pruef: `I(${a})**R(1,${n})` }); }
-      { const [a, m, n] = w([[8, 2, 3], [16, 3, 4], [100, 3, 2], [4, 5, 2], [25, 3, 2], [32, 2, 5], [9, 3, 2], [64, 2, 3], [125, 2, 3]]); const x = Math.round(a ** (m / n));
-        f.push({ thema: "rational", kern: `pot${a}|${m}|${n}`, text: P(a, `${m}/${n}`), wert: x, pruef: `I(${a})**R(${m},${n})` }); }
-      { const [a, m, n] = w([[49, 1, 2], [8, 2, 3], [27, 1, 3], [9, 3, 2], [16, 3, 4], [25, 1, 2], [64, 2, 3], [125, 1, 3], [4, 3, 2]]); const x = Math.round(a ** (m / n));
-        f.push({ thema: "rational", kern: `pot${a}|${m}|${n}`, text: P(a, `−${m}/${n}`) + ` <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: 1 / x, loesung: `1/${x}`, pruef: `I(${a})**R(-${m},${n})` }); }
+      { const [n, b] = w([[3, 3], [3, 4], [3, 5], [3, 7], [4, 2], [4, 3], [4, 4], [5, 3], [3, 10], [4, 10]]);
+        f.push({ thema: "wurzel", kern: `pot${b ** n}|1|${n}`, text: W(n, b ** n), wert: b, pruef: `root(${b ** n},${n})`,
+          fehler: [F(b ** n / n, `Die ${n}. Wurzel ist nicht ${zf(b ** n)} : ${n}. Gesucht ist die Zahl, die ${n}-mal als Faktor ${zf(b ** n)} ergibt.`)].filter((x) => x.wert !== b),
+          weg: `${W(n, b ** n)} = ${b}, denn ${P(b, n)} = ${faktoren(b, n)} = ${zf(b ** n)}` }); }
+      // Stammbruch als Exponent: Wert berechnen oder Basis bestimmen (Gutachten Motivation B1)
+      { const [a, n] = w([[49, 2], [64, 3], [81, 4], [32, 5], [1000, 3], [8, 3], [243, 5], [16, 4], [343, 3]]), x = Math.round(a ** (1 / n));
+        if (r() < 0.6) f.push({ thema: "stamm", kern: `pot${a}|1|${n}`, text: P(zf(a), `1/${n}`), wert: x, pruef: `I(${a})**R(1,${n})`,
+          fehler: [F(a / n, `${P("a", `1/${n}`)} bedeutet die ${n}. Wurzel, nicht a : ${n}.`)].filter((y) => y.wert !== x),
+          weg: `${P(zf(a), `1/${n}`)} = ${W(n, zf(a))} = ${x}, denn ${P(x, n)} = ${zf(a)}` });
+        else f.push({ thema: "stamm", kern: `pot${a}|1|${n}`, text: `Bestimme die Zahl b mit ${P("b", `1/${n}`)} = ${x}.`, vor: "b =", wert: a, pruef: `I(${x})**${n}`,
+          fehler: [F(x * n, `Wenn die ${n}. Wurzel aus b ${x} ist, dann ist b = ${P(x, n)}, nicht ${x} · ${n}.`)],
+          weg: `${P("b", `1/${n}`)} = ${W(n, "b")} = ${x}, also b = ${P(x, n)} = ${zf(a)}` }); }
+      { const [a, m, n] = w([[8, 2, 3], [16, 3, 4], [100, 3, 2], [4, 5, 2], [25, 3, 2], [32, 2, 5], [9, 3, 2], [64, 2, 3], [125, 2, 3]]); const x = Math.round(a ** (m / n)), wu = Math.round(a ** (1 / n));
+        f.push({ thema: "rational", kern: `pot${a}|${m}|${n}`, text: P(a, `${m}/${n}`), wert: x, pruef: `I(${a})**R(${m},${n})`,
+          fehler: [F((a * m) / n, `${P("a", `${m}/${n}`)} ist nicht a · ${m} : ${n}. Ziehe erst die ${n}. Wurzel, dann potenziere mit ${m}.`)].filter((y) => y.wert !== x),
+          weg: `${P(a, `${m}/${n}`)} = ${P(`(${W(n, a)})`, m)} = ${P(wu, m)} = ${zf(x)}` }); }
+      { const [a, m, n] = w([[49, 1, 2], [8, 2, 3], [27, 1, 3], [9, 3, 2], [16, 3, 4], [25, 1, 2], [64, 2, 3], [125, 1, 3], [4, 3, 2]]); const x = Math.round(a ** (m / n)), wu = Math.round(a ** (1 / n));
+        f.push({ thema: "rational", kern: `pot${a}|${m}|${n}`, text: P(a, `−${m}/${n}`) + ` <span class="klein">Gib das Ergebnis als Bruch an.</span>`, exakt: true, wert: 1 / x, loesung: `1/${x}`, pruef: `I(${a})**R(-${m},${n})`,
+          fehler: [F(-x, KEHRWERT), F(x, "Der negative Exponent verlangt noch den Kehrwert.")],
+          weg: `${P(a, `−${m}/${n}`)} = ${B(1, P(a, `${m}/${n}`))} = ${B(1, P(wu, m))} = ${B(1, x)}` }); }
       { const [m, n] = w([[5, 6], [3, 4], [2, 5], [3, 2], [5, 3], [4, 5], [5, 2], [7, 3], [5, 4]]); const [z, nn] = kuerze(m, n);
-        f.push({ thema: "umform", kern: `um${m}|${n}`, text: `Gib ${W(n, P("x", m))} als Potenz von x an (x > 0).`, vor: "x hoch", wert: m / n, loesung: bruchText(z, nn), pruef: `ex(root(x**${m},${n}))` }); }
+        f.push({ thema: "umform", kern: `um${m}|${n}`, text: `Gib ${W(n, P("x", m))} als Potenz von x an (x > 0).`, vor: "x hoch", wert: m / n, loesung: bruchText(z, nn), pruef: `ex(root(x**${m},${n}))`,
+          fehler: [F(n / m, "Der Wurzelexponent wird zum Nenner, der Exponent unter der Wurzel zum Zähler."), F(m * n, "Die Wurzel teilt den Exponenten, sie multipliziert ihn nicht.")],
+          weg: `${W(n, P("x", m))} = ${P("x", `${m}/${n}`)}: Der Wurzelexponent ${n} wird zum Nenner.` }); }
       { const [m, n] = w([[6, 5], [2, 3], [3, 5], [4, 3], [2, 5], [5, 2], [5, 3], [3, 2], [4, 5]]);
         f.push(mische(r, { thema: "umform", kern: `um${m}|${n}`, typ: "auswahl", text: `Entscheide, welche Wurzelschreibweise zu ${P("x", `${m}/${n}`)} gehört (x > 0).`,
-          optionen: [W(n, P("x", m)), W(m, P("x", n)), B(P("x", m), n), W(m * n, "x")] })); }
-      { const [b, m, n] = w([[8, 2, 3], [27, 2, 3], [4, 3, 2], [9, 3, 2], [16, 3, 4], [125, 2, 3], [16, 1, 2], [32, 2, 5]]); const y = Math.round(b ** (m / n));
-        f.push({ thema: "rational", kern: `pot${b}|${m}|${n}`, text: `Bestimme die Basis b, für die ${P("b", `${m}/${n}`)} = ${y} gilt.`, vor: "b =", wert: b, pruef: `I(${y})**R(${n},${m})` }); }
-      { const [n, a] = w([[3, 50], [3, 100], [4, 50], [4, 300], [5, 100], [3, 200], [3, 500], [5, 1000]]);
-        f.push({ thema: "wurzel", text: `Bestimme, zwischen welchen aufeinanderfolgenden natürlichen Zahlen ${W(n, a)} liegt. Gib die kleinere an.`, wert: Math.floor(a ** (1 / n) + 1e-12), pruef: `floor(root(${a},${n}))` }); }
+          optionen: [W(n, P("x", m)), W(m, P("x", n)), B(P("x", m), n), W(m * n, "x")],
+          weg: `Der Nenner ${n} gibt die Wurzel an, der Zähler ${m} die Potenz unter der Wurzel: ${P("x", `${m}/${n}`)} = ${W(n, P("x", m))}.` })); }
+      { const [b, m, n] = w([[8, 2, 3], [27, 2, 3], [4, 3, 2], [9, 3, 2], [16, 3, 4], [125, 2, 3], [16, 1, 2], [32, 2, 5]]); const y = Math.round(b ** (m / n)), wu = Math.round(b ** (1 / n));
+        f.push({ thema: "rational", kern: `pot${b}|${m}|${n}`, text: `Bestimme die Basis b, für die ${P("b", `${m}/${n}`)} = ${y} gilt.`, vor: "b =", wert: b, pruef: `I(${y})**R(${n},${m})`,
+          fehler: [F(Math.round(y ** (m / n) * 1e9) / 1e9, `Potenziere mit dem Kehrwert ${n}/${m}, nicht mit ${m}/${n}.`)].filter((x) => Math.abs(x.wert - b) > 1e-9),
+          weg: `Beide Seiten hoch ${n}/${m}: b = ${P(y, `${n}/${m}`)}. Probe: ${P(b, `${m}/${n}`)} = ${P(wu, m)} = ${y}` }); }
+      { const [n, a] = w([[3, 50], [3, 100], [4, 50], [4, 300], [5, 100], [3, 200], [3, 500], [5, 1000]]); const k = Math.floor(a ** (1 / n) + 1e-12);
+        f.push({ thema: "wurzel", text: `Bestimme, zwischen welchen aufeinanderfolgenden natürlichen Zahlen ${W(n, a)} liegt. Gib die kleinere an.`, wert: k, pruef: `floor(root(${a},${n}))`,
+          fehler: [F(k + 1, "Das ist die größere der beiden Zahlen.")],
+          weg: `${P(k, n)} = ${k ** n} < ${a} < ${(k + 1) ** n} = ${P(k + 1, n)}, also liegt ${W(n, a)} zwischen ${k} und ${k + 1}.` }); }
       return f;
     },
     4: function (r) {
       const w = (l) => l[Math.floor(r() * l.length)];
       const ganz = (a, b) => a + Math.floor(r() * (b - a + 1));
       const f = [];
-      { const b = w([2, 3]), m = ganz(-4, -1), n = ganz(3, 6); f.push({ thema: "p1", text: `${P(b, m)} · ${P(b, n)}`, wert: b ** (m + n), ...(m + n < 0 ? { loesung: `1/${b ** -(m + n)}` } : {}), pruef: `I(${b})**(${m})*I(${b})**${n}` }); }
-      { const b = w([2, 5, 10]), n = ganz(3, 6), m = n + ganz(1, 3); f.push({ thema: "p1", text: `${P(b, m)} : ${P(b, n)}`, wert: b ** (m - n), pruef: `I(${b})**${m}/I(${b})**${n}` }); }
-      { const [a, b] = w([[2, 5], [4, 25], [0.5, 4], [2.5, 4], [20, 5]]); const n = w([2, 3]);
-        const at = zf(a), bt = zf(b);
-        f.push({ thema: "p2", text: `${P(at, n)} · ${P(bt, n)}`, wert: Math.round((a * b) ** n * 1e9) / 1e9, pruef: `nsimplify(${a})**${n}*nsimplify(${b})**${n}` }); }
+      { const b = w([2, 3]), m = ganz(-4, -1), n = ganz(3, 6), e = m + n;
+        f.push({ thema: "p1", text: `${P(b, m)} · ${P(b, n)}`, wert: b ** e, ...(e < 0 ? { loesung: `1/${b ** -e}` } : {}), pruef: `I(${b})**(${m})*I(${b})**${n}`,
+          fehler: [F(b ** (m * n), "Bei gleicher Basis werden die Exponenten addiert, nicht multipliziert.")].filter((x) => x.wert !== b ** e),
+          weg: `${P(b, m)} · ${P(b, n)} = ${P(b, `${mz(m)} + ${n}`)} = ${P(b, e)} = ${e < 0 ? B(1, b ** -e) : zf(b ** e)}` }); }
+      { const b = w([2, 5, 10]), n = ganz(3, 6), m = n + ganz(1, 3);
+        f.push({ thema: "p1", text: `${P(b, m)} : ${P(b, n)}`, wert: b ** (m - n), pruef: `I(${b})**${m}/I(${b})**${n}`,
+          fehler: [F(b ** (m + n), "Beim Dividieren werden die Exponenten subtrahiert.")],
+          weg: `${P(b, m)} : ${P(b, n)} = ${P(b, `${m} − ${n}`)} = ${P(b, m - n)} = ${zf(b ** (m - n))}` }); }
+      // Gleicher Exponent: multiplizieren oder dividieren (Gutachten Motivation B1)
+      { const n = w([2, 3]);
+        if (r() < 0.5) { const [a, b] = w([[2, 5], [4, 25], [0.5, 4], [2.5, 4], [20, 5]]); const at = zf(a), bt = zf(b), wert = Math.round((a * b) ** n * 1e9) / 1e9;
+          f.push({ thema: "p2", text: `${P(at, n)} · ${P(bt, n)}`, wert, pruef: `nsimplify(${a})**${n}*nsimplify(${b})**${n}`,
+            fehler: [F(Math.round((a * b) ** (2 * n) * 1e9) / 1e9, "Bei gleichem Exponenten werden die Basen multipliziert. Der Exponent bleibt.")],
+            weg: `${P(at, n)} · ${P(bt, n)} = ${P(`(${at} · ${bt})`, n)} = ${P(zf(a * b), n)} = ${zf(wert)}` }); }
+        else { const [a, b] = w([[12, 4], [10, 5], [6, 2], [15, 3], [20, 4], [18, 6]]); const q = a / b;
+          f.push({ thema: "p2", text: `${P(a, n)} : ${P(b, n)}`, wert: q ** n, pruef: `I(${a})**${n}/I(${b})**${n}`,
+            fehler: [F(q, `Der Exponent bleibt erhalten: (${a} : ${b}) hoch ${n}.`)],
+            weg: `${P(a, n)} : ${P(b, n)} = ${P(`(${a} : ${b})`, n)} = ${P(q, n)} = ${q ** n}` }); } }
       { const b = w([2, 3, 5]), m = ganz(2, 5), n = w([-3, -2, 2, 3, 4]);
-        f.push({ thema: "p3", text: `Gib ${P(`(${P(b, m)})`, n)} als Potenz von ${b} an.`, vor: `${b} hoch`, wert: m * n, pruef: `log((I(${b})**${m})**(${n}),${b})` }); }
+        f.push({ thema: "p3", text: `Gib ${P(`(${P(b, m)})`, n)} als Potenz von ${b} an.`, vor: `${b} hoch`, wert: m * n, pruef: `log((I(${b})**${m})**(${n}),${b})`,
+          fehler: [F(m + n, "Bei der Potenz einer Potenz werden die Exponenten multipliziert, nicht addiert.")].filter((x) => x.wert !== m * n),
+          weg: `${P(`(${P(b, m)})`, n)} = ${P(b, `${m} · ${mz(n)}`)} = ${P(b, m * n)}` }); }
       { const m = ganz(3, 8), n = ganz(2, 6), k = ganz(4, 12);
-        f.push({ thema: "p1", text: `Gib ${B(`${P("x", m)} · ${P("x", n)}`, P("x", k))} als Potenz von x an (x ≠ 0).`, vor: "x hoch", wert: m + n - k, pruef: `ex(x**${m}*x**${n}/x**${k})` }); }
-      { const [p, q] = w([[1, 2], [1, 3], [2, 3], [1, 4]]), [s, t] = w([[1, 3], [1, 2], [1, 6], [3, 4]]);
-        const [z, n] = kuerze(p * t + s * q, q * t);
-        f.push({ thema: "terme", text: `Gib ${P("a", `${p}/${q}`)} · ${P("a", `${s}/${t}`)} als Potenz von a an (a > 0).`, vor: "a hoch", wert: z / n, loesung: bruchText(z, n), pruef: `ex(x**R(${p},${q})*x**R(${s},${t}))` }); }
+        f.push({ thema: "p1", text: `Gib ${B(`${P("x", m)} · ${P("x", n)}`, P("x", k))} als Potenz von x an (x ≠ 0).`, vor: "x hoch", wert: m + n - k, pruef: `ex(x**${m}*x**${n}/x**${k})`,
+          fehler: [F(m * n - k, "Im Zähler werden die Exponenten addiert, nicht multipliziert.")].filter((x) => x.wert !== m + n - k),
+          weg: `Zähler: ${P("x", `${m} + ${n}`)} = ${P("x", m + n)}; geteilt durch ${P("x", k)}: ${P("x", `${m + n} − ${k}`)} = ${P("x", m + n - k)}` }); }
+      // Bruchexponenten: multiplizieren oder dividieren (Gutachten Motivation B1)
+      { const [p, q] = w([[1, 2], [1, 3], [2, 3], [1, 4]]), [s, t] = w([[1, 3], [1, 2], [1, 6], [3, 4]]), mal = r() < 0.5 || p * t === s * q;
+        const [z, n] = kuerze(mal ? p * t + s * q : p * t - s * q, q * t);
+        f.push({ thema: "terme", text: `Gib ${P("a", `${p}/${q}`)} ${mal ? "·" : ":"} ${P("a", `${s}/${t}`)} als Potenz von a an (a > 0).`, vor: "a hoch", wert: z / n, loesung: bruchText(z, n),
+          pruef: mal ? `ex(x**R(${p},${q})*x**R(${s},${t}))` : `ex(x**R(${p},${q})/x**R(${s},${t}))`,
+          fehler: mal ? [F((p + s) / (q + t), "Brüche addiert man nicht, indem man Zähler und Nenner addiert. Bringe sie auf einen gemeinsamen Nenner.")].filter((x) => Math.abs(x.wert - z / n) > 1e-9)
+            : [F((p * t + s * q) / (q * t), "Beim Dividieren werden die Exponenten subtrahiert.")],
+          weg: `${P("a", `${p}/${q} ${mal ? "+" : "−"} ${s}/${t}`)} = ${P("a", `${p * t}/${q * t} ${mal ? "+" : "−"} ${s * q}/${q * t}`)} = ${P("a", bruchText(z, n))}` }); }
       if (r() < 0.5) { const b = w([2, 3, 5]), n = ganz(3, 6);
         f.push(mische(r, { thema: "summe", typ: "auswahl", text: "Entscheide, welche Umformung richtig ist.",
-          optionen: [`${b} · ${P(b, n)} = ${P(b, n + 1)}`, `${P(b, n)} + ${P(b, n)} = ${P(b, 2 * n)}`, `${P(b, n)} · ${P(b, 2)} = ${P(b, 2 * n)}`, `${P(b, n)} + ${P(b, 2)} = ${P(b, n + 2)}`] })); }
+          optionen: [`${b} · ${P(b, n)} = ${P(b, n + 1)}`, `${P(b, n)} + ${P(b, n)} = ${P(b, 2 * n)}`, `${P(b, n)} · ${P(b, 2)} = ${P(b, 2 * n)}`, `${P(b, n)} + ${P(b, 2)} = ${P(b, n + 2)}`],
+          weg: `${b} · ${P(b, n)} = ${P(b, 1)} · ${P(b, n)} = ${P(b, n + 1)}. Für Summen wie ${P(b, n)} + ${P(b, n)} gibt es kein Potenzgesetz: Das ist 2 · ${P(b, n)}.` })); }
       else { const [p, q] = w([[1, 2], [1, 3], [1, 4], [2, 5], [3, 4]]), n = w([2, 3]);
         f.push(mische(r, { thema: "summe", typ: "auswahl", text: `Entscheide, welche Aussage über ${P(`(${p} + ${q})`, n)} richtig ist.`,
-          optionen: [`${P(`(${p} + ${q})`, n)} = ${P(p + q, n)} = ${(p + q) ** n}`, `${P(`(${p} + ${q})`, n)} = ${P(p, n)} + ${P(q, n)} = ${p ** n + q ** n}`, `${P(`(${p} + ${q})`, n)} = ${P(p, n)} · ${P(q, n)} = ${(p * q) ** n}`] })); }
-      { const k = ganz(3, 10); f.push({ thema: "p3", text: `Es gilt ${P(2, 10)} ≈ ${P(10, 3)}. Bestimme damit einen Näherungswert für ${P(2, 10 * k)} in der Form ${P(10, "k")}.`, vor: "10 hoch", wert: 3 * k, pruef: `3*${k}` }); }
+          optionen: [`${P(`(${p} + ${q})`, n)} = ${P(p + q, n)} = ${(p + q) ** n}`, `${P(`(${p} + ${q})`, n)} = ${P(p, n)} + ${P(q, n)} = ${p ** n + q ** n}`, `${P(`(${p} + ${q})`, n)} = ${P(p, n)} · ${P(q, n)} = ${(p * q) ** n}`],
+          weg: `Erst die Klammer ausrechnen: ${p} + ${q} = ${p + q}, dann potenzieren: ${P(p + q, n)} = ${(p + q) ** n}. Eine Summe darf man nicht gliedweise potenzieren.` })); }
+      { const k = ganz(3, 10);
+        f.push({ thema: "p3", text: `Es gilt ${P(2, 10)} ≈ ${P(10, 3)}. Bestimme damit einen Näherungswert für ${P(2, 10 * k)} in der Form ${P(10, "k")}.`, vor: "10 hoch", wert: 3 * k, pruef: `3*${k}`,
+          fehler: [F(10 * k, `${P(2, 10 * k)} ist viel kleiner als ${P(10, 10 * k)}. Nutze ${P(2, 10)} ≈ ${P(10, 3)}.`), F(3 + k, "Bei der Potenz einer Potenz werden die Exponenten multipliziert.")],
+          weg: `${P(2, 10 * k)} = ${P(`(${P(2, 10)})`, k)} ≈ ${P(`(${P(10, 3)})`, k)} = ${P(10, 3 * k)}` }); }
       return f;
     }
   };
@@ -840,10 +955,11 @@
   }
 
   // Training je Thema: eine Aufgabe mit neuen Zahlen aus dem Testgenerator des Abschnitts
-  function erzeugeTraining(thema, startwert) {
+  // ausschluss: Aufgabentexte, die nicht vorkommen sollen (z. B. die gerade im Test verfehlten Fragen)
+  function erzeugeTraining(thema, startwert, ausschluss = []) {
     const ab = THEMEN[thema].abschnitt;
-    for (let versuch = 0; versuch < 20; versuch++) {
-      const passend = erzeugeTest(ab, `${startwert}|${versuch}`).filter((f) => f.thema === thema);
+    for (let versuch = 0; versuch < 40; versuch++) {
+      const passend = erzeugeTest(ab, `${startwert}|${versuch}`).filter((f) => f.thema === thema && !ausschluss.includes(f.text));
       if (passend.length) return { ...passend[Math.floor(zufall(hash(startwert + "|wahl|" + versuch))() * passend.length)], id: "1" };
     }
     return null;

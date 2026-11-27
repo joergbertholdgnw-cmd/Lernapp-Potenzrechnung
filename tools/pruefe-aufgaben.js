@@ -95,6 +95,14 @@ for (const ab of A.ABSCHNITTE) {
   }
   for (const [id, v] of Object.entries(varianten)) if (v.size < 8) melde(`Eingangstest Frage ${id}: nur ${v.size} Varianten`);
   for (const th of Object.keys(A.THEMEN)) if (!A.erzeugeTraining(th, "probe")) melde(`Kein Training für Thema ${th}`);
+  // Training: jedes Thema hat mindestens zwei Aufgabenformen, und ausgeschlossene Aufgaben kommen nicht vor
+  for (const th of Object.keys(A.THEMEN)) {
+    const formen = new Set();
+    for (let s = 0; s < 120; s++) { const x = A.erzeugeTraining(th, "form|" + s); formen.add(x.text.replace(/\d+/g, "#")); }
+    if (formen.size < 2) melde(`Training ${th}: nur eine Aufgabenform`);
+    const erste = A.erzeugeTraining(th, "aus");
+    if (A.erzeugeTraining(th, "aus", [erste.text]).text === erste.text) melde(`Training ${th}: Ausschluss wirkt nicht`);
+  }
 }
 // C10: jede Frage der Abschnittstests hat über viele Startwerte mindestens 8 Varianten
 for (const ab of A.ABSCHNITTE) {
@@ -121,6 +129,8 @@ for (let s = 0; s < 400; s++) {
 if (JSON.stringify(A.erzeugeTest(S.id, "x")) !== JSON.stringify(A.erzeugeTest(S.id, "x"))) melde("Abschlusstest: nicht reproduzierbar");
 
 function pruefeTeil(name, t, still) {
+  if (still && !t.weg) melde(`${name}: kein Lösungsweg`);
+  for (const f of t.fehler || []) if (!f.text) melde(`${name}: Fehlerrückmeldung ohne Text`);
   if (t.typ === "auswahl") {
     if (!Array.isArray(t.optionen) || t.optionen.length < 3) melde(`${name}: weniger als drei Antwortmöglichkeiten`);
     if (!Number.isInteger(t.richtig) || !t.optionen[t.richtig]) melde(`${name}: richtige Antwort fehlt`);

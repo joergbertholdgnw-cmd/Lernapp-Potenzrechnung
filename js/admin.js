@@ -120,7 +120,13 @@
     const d = new Date(z), tage = (Date.now() - d.getTime()) / 864e5;
     return { text: d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }), alt: tage > 7 };
   }
-  const abschnittBeherrscht = (p, ab) => (letzter(p.tests[ab]) ?? -1) >= ZIEL();
+  // wie in der App: beherrscht, sobald ein Test das Ziel erreicht, bis zwei Tests in Folge darunter liegen
+  const abschnittBeherrscht = (p, ab) => {
+    const v = p.tests[ab] || [];
+    let i = v.length - 1;
+    while (i >= 0 && v[i] < ZIEL()) i--;
+    return i >= 0 && v.length - 1 - i < 2;
+  };
   const abschlussBeherrscht = (p) => (letzter(p.tests[ABSCHLUSS.id]) ?? -1) >= ZIEL() && ABSCHNITTE.every((a) => (p.proAbschnitt[a.id] ?? 0) >= ABSCHLUSS.jeAbschnitt - 1);
   function statusVon(p) {
     if (!p.eintraege.length) return "offen";

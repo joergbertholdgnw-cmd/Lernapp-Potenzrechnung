@@ -49,10 +49,11 @@
   const punkteVon = (t) => (t.richtig && !t.lw ? (t.versuche === 1 ? 2 : 1) : 0);
   function auswertung(u) {
     const s = stand.uebungen[u.id];
-    let punkte = 0, lw = 0;
-    for (const t of u.teile) if (s && s.teile[t.id]) { punkte += punkteVon(s.teile[t.id]); if (s.teile[t.id].lw) lw++; }
+    let punkte = 0, lw = 0, selbst = 0;
+    for (const t of u.teile) if (s && s.teile[t.id]) { punkte += punkteVon(s.teile[t.id]); if (s.teile[t.id].lw) lw++; if (s.teile[t.id].richtig && !s.teile[t.id].lw) selbst++; }
     const max = u.teile.length * 2;
-    return { punkte, lw, max, prozent: Math.round((100 * punkte) / max) };
+    // Punkte und Prozent gehen an den Lehrerbereich; die Lernenden sehen „x von y selbst gelöst“ (Gutachten Motivation B7)
+    return { punkte, lw, max, prozent: Math.round((100 * punkte) / max), selbst, anzahl: u.teile.length };
   }
   const fertigeUebungen = (ab) => uebungenVon(ab).filter((u) => stand.uebungen[u.id]?.abgeschlossen);
   const besterTest = (ab) => { const v = stand.tests[ab]?.verlauf || []; return v.length ? Math.max(...v) : null; };
@@ -62,7 +63,14 @@
   // mit höchstens einem Fehler je Abschnitt.
   const ZIEL = () => K.BEHERRSCHT_AB || 75;
   const letzterTest = (ab) => { const v = stand.tests[ab]?.verlauf || []; return v.length ? v[v.length - 1] : null; };
-  const abschnittBeherrscht = (ab) => (letzterTest(ab) ?? -1) >= ZIEL();
+  // Beherrscht, sobald ein Test das Ziel erreicht; das bleibt so, bis zwei Tests in Folge darunter liegen
+  // (ein einzelner schwächerer Übungstest nimmt die Beherrschung nicht wieder weg; Gutachten Motivation B3).
+  const abschnittBeherrscht = (ab) => {
+    const v = stand.tests[ab]?.verlauf || [];
+    let i = v.length - 1;
+    while (i >= 0 && v[i] < ZIEL()) i--;
+    return i >= 0 && v.length - 1 - i < 2;
+  };
   const abschlussLuecken = () => { const pa = stand.tests[ABSCHLUSS.id]?.proAbschnitt || {}; return ABSCHNITTE.filter((a) => (pa[a.id] ?? 0) < ABSCHLUSS.jeAbschnitt - 1); };
   const abschlussBeherrscht = () => (letzterTest(ABSCHLUSS.id) ?? -1) >= ZIEL() && !abschlussLuecken().length;
   const einheitBeherrscht = () => ABSCHNITTE.every((a) => abschnittBeherrscht(a.id)) && abschlussBeherrscht();
@@ -147,13 +155,13 @@
   function antwortAnzeige(t, e) {
     if (istAuswahl(t)) return t.optionen[Number(e)] ?? "";
     if (t.typ === "wiss") return `${esc(e[0])} · 10<sup>${esc(e[1]).replace("-", "−")}</sup>${t.einheit ? " " + t.einheit : ""}`;
-    return `${t.vor ? t.vor + " " : ""}${esc(e)}${t.einheit ? " " + t.einheit : ""}`;
+    return `${t.vor ? t.vor + " " : ""}${esc(e).replace(/-/g, "−")}${t.einheit ? " " + t.einheit : ""}`;
   }
 
   // Nach geänderten Aufgaben passen gespeicherte Antworten nicht mehr: Als richtig gespeicherte Teilaufgaben, deren Antwort
   // zur heutigen Aufgabe nicht passt, werden gelöscht und sind neu zu lösen. FASSUNG erhöhen, wenn sich Testfragen ändern;
   // angefangene Tests und Trainingsaufgaben beginnen dann neu (abgegebene Ergebnisse bleiben).
-  const FASSUNG = 2;
+  const FASSUNG = 3;
   function veraltetesEntfernen() {
     for (const u of UEBUNGEN) {
       const s = stand.uebungen[u.id];
@@ -268,6 +276,29 @@
   }
 
   // ───────────── Übersicht ─────────────
+  // Drei Schritte je Abschnitt: Erkundung, ★/★★-Übungen, Test mit Ziel; dazu der Abschlusstest
+  const pflichtUebungen = (ab) => uebungenVon(ab).filter((u) => u.niveau <= 2);
+  function schritteVon(ab) {
+    return { erkundung: Erkunden.kernFertig(ab), uebungen: pflichtUebungen(ab).every((u) => stand.uebungen[u.id]?.abgeschlossen), test: abschnittBeherrscht(ab) };
+  }
+  const SCHRITTE_GESAMT = 4 * 3 + 1;
+  const schritteErledigt = () => ABSCHNITTE.reduce((n, a) => n + Object.values(schritteVon(a.id)).filter(Boolean).length, 0) + (abschlussBeherrscht() ? 1 : 0);
+  function naechsterSchritt() {
+    const eingang = stand.tests[EINGANG.id];
+    if (!eingang?.verlauf?.length) return { text: "Starte mit dem Eingangstest", tun: () => zeigeTest(EINGANG.id) };
+    for (const a of ABSCHNITTE) {
+      if (abschnittBeherrscht(a.id)) continue;
+      const kern = ERKUNDUNGEN.find((x) => x.abschnitt === a.id && x.kern);
+      if (!Erkunden.kernFertig(a.id)) return { text: `Weiter: Erkundung „${kern.titel}“ (Abschnitt ${a.nr})`, tun: () => Erkunden.zeige(kern.id) };
+      const u = pflichtUebungen(a.id).find((x) => !stand.uebungen[x.id]?.abgeschlossen);
+      if (u) return { text: `Weiter: Übung „${u.titel}“ (Abschnitt ${a.nr})`, tun: () => zeigeUebung(u.id) };
+      const th = offeneThemen(a.id)[0];
+      if (th) return { text: `Weiter: Training „${THEMEN[th].name}“ (Abschnitt ${a.nr})`, tun: () => zeigeTraining(th) };
+      return { text: `Weiter: Test in Abschnitt ${a.nr}`, tun: () => zeigeAbschnitt(a.id) };
+    }
+    if (!abschlussBeherrscht()) return { text: "Weiter mit dem Abschlusstest", tun: () => document.querySelector(".abschluss").scrollIntoView({ behavior: "smooth" }) };
+    return null;
+  }
   function kopf(zurueck) {
     return `<header class="leiste">
       ${zurueck ? `<button class="knopf leise" id="zurueck">← ${zurueck}</button>` : `<div><span class="klein">Angemeldet als</span> <b>${esc(stand.name)}</b> <button class="link" id="abmelden">Abmelden</button></div>`}
@@ -283,29 +314,26 @@
   }
 
   function zeigeUebersicht() {
-    const gesamt = UEBUNGEN.length, fertig = UEBUNGEN.filter((u) => stand.uebungen[u.id]?.abgeschlossen).length;
-    const tests = ABSCHNITTE.filter((a) => besterTest(a.id) !== null).length;
+    const erledigt = schritteErledigt(), naechster = naechsterSchritt();
     const beherrscht = ABSCHNITTE.filter((a) => abschnittBeherrscht(a.id)).length;
-    const naechster = ABSCHNITTE.find((a) => !abschnittBeherrscht(a.id));
     const eingang = stand.tests[EINGANG.id], eingangFertig = !!eingang?.verlauf?.length;
-    const schwach = Object.entries(stand.themaFehler).filter(([, n]) => n >= K.WIEDERHOLUNG_AB).map(([s]) => s);
+    // Vorwissen-Themen stehen schon in der Karte des Eingangstests (Gutachten Motivation B4)
+    const schwach = Object.entries(stand.themaFehler).filter(([th, n]) => n >= K.WIEDERHOLUNG_AB && THEMEN[th]?.abschnitt !== EINGANG.id).map(([s]) => s);
 
     let html = kopf() + `
       <section class="karte fortschritt">
-        <div class="ring" style="--p:${(fertig / gesamt) * 100}"><span>${fertig}<small>/${gesamt}</small></span></div>
+        <div class="ring" style="--p:${(erledigt / SCHRITTE_GESAMT) * 100}"><span>${erledigt}<small>/${SCHRITTE_GESAMT}</small></span></div>
         <div>
-          <h2>${einheitBeherrscht() ? "Ziel erreicht: Du beherrschst das Rechnen mit Potenzen!" : fertig === 0 && tests === 0 ? "Willkommen!" : "Dein Fortschritt"}</h2>
-          <p><b>${beherrscht} von 4 Abschnitten beherrscht</b> (Ziel: mindestens ${ZIEL()} % im letzten Test des Abschnitts). ${fertig} von ${gesamt} Übungen erledigt.</p>
+          <h2>${einheitBeherrscht() ? "Ziel erreicht: Du beherrschst das Rechnen mit Potenzen!" : erledigt === 0 ? "Willkommen!" : "Dein Weg durch die Einheit"}</h2>
+          <p>${erledigt} von ${SCHRITTE_GESAMT} Schritten geschafft: je Abschnitt Erkundung, Übungen und Test, zum Schluss der Abschlusstest.${beherrscht ? ` ${beherrscht === 1 ? "Ein Abschnitt sitzt" : `${beherrscht} Abschnitte sitzen`} schon.` : ""}</p>
           <div class="knopfreihe">
-          ${!eingangFertig ? '<button class="knopf haupt" id="eingangStarten">Starte mit dem Eingangstest</button>'
-            : naechster ? `<button class="knopf haupt" data-abschnitt="${naechster.id}">Weiter mit ${esc(abschnittName(naechster))}</button>`
-            : !abschlussBeherrscht() ? '<button class="knopf haupt" id="zumAbschluss">Weiter mit dem Abschlusstest</button>' : ""}
+          ${naechster ? `<button class="knopf haupt" id="naechsterSchritt">${esc(naechster.text)}</button>` : ""}
           <button class="knopf leise" id="kompetenzpass">📄 Mein Kompetenzpass</button></div>
         </div>
       </section>`;
 
     if (schwach.length) {
-      html += `<section class="karte wiederholen"><h3>🔁 Wiederholen lohnt sich</h3><p>Bei diesen Themen hat es mehrmals gehakt. Trainiere sie mit neuen Zahlen, bis drei Aufgaben in Folge ohne Hilfe sitzen:</p>
+      html += `<section class="karte wiederholen"><h3>🔁 Wiederholen lohnt sich</h3><p>Diese Themen sind noch wackelig. Trainiere sie mit neuen Zahlen, bis drei Aufgaben in Folge ohne Hilfe sitzen:</p>
         <div class="chips">${schwach.map((s) => `<button class="chip" data-training="${s}">🔁 ${THEMEN[s].name}</button>`).join("")}</div></section>`;
     }
 
@@ -321,14 +349,16 @@
       </section>`;
     html += `<h2 class="abschnitte-titel">Abschnitte</h2><div class="raster abschnitte">`;
     for (const a of ABSCHNITTE) {
-      const f = fertigeUebungen(a.id).length, n = uebungenVon(a.id).length, l = letzterTest(a.id);
-      const ganz = abschnittBeherrscht(a.id);
-      const testText = l === null ? "Test: noch offen" : ganz ? `✓ beherrscht (letzter Test ${l} %)` : `Test: ${l} %, Ziel ${ZIEL()} % noch nicht erreicht`;
+      const l = letzterTest(a.id), sch = schritteVon(a.id), ganz = sch.test;
+      const pf = pflichtUebungen(a.id), pfFertig = pf.filter((u) => stand.uebungen[u.id]?.abgeschlossen).length;
+      const testText = l === null ? "Test: noch offen" : ganz ? "✓ beherrscht" : `Test: ${l} % – Ziel ${ZIEL()} %`;
       html += `<button class="abschnitt-kachel ${ganz ? "ist-fertig" : ""}" data-abschnitt="${a.id}">
         <span class="nr">Abschnitt ${a.nr}</span>
         <span class="titel">${esc(a.titel)}</span>
-        <span class="mini-balken"><span style="width:${(100 * f) / n}%"></span></span>
-        <span class="klein">Übungen ${f}/${n}</span>
+        <span class="stufen" aria-label="Schritte in diesem Abschnitt">
+          <span class="stufe ${sch.erkundung ? "ok" : ""}">${sch.erkundung ? "✓" : "1"} Erkundung</span>
+          <span class="stufe ${sch.uebungen ? "ok" : ""}">${sch.uebungen ? "✓" : "2"} Übungen ${sch.uebungen ? "" : `${pfFertig}/${pf.length}`}</span>
+          <span class="stufe ${ganz ? "ok" : ""}">${ganz ? "✓" : "3"} Test</span></span>
         <span class="status ${ganz ? "fertig" : l === null ? "" : "begonnen"}">${testText}</span>
       </button>`;
     }
@@ -349,7 +379,7 @@
     document.getElementById("comicStory")?.addEventListener("click", () => zeigeComicStory(naechsterFall()));
     ["eingangStarten", "eingangStarten2"].forEach((id) => document.getElementById(id)?.addEventListener("click", () => zeigeTest(EINGANG.id)));
     document.getElementById("kompetenzpass").addEventListener("click", zeigeKompetenzpass);
-    document.getElementById("zumAbschluss")?.addEventListener("click", () => document.querySelector(".abschluss").scrollIntoView({ behavior: "smooth" }));
+    document.getElementById("naechsterSchritt")?.addEventListener("click", () => naechster.tun());
     app.querySelectorAll("[data-abschnitt]").forEach((b) => b.addEventListener("click", () => zeigeAbschnitt(+b.dataset.abschnitt)));
     verdrahteTraining(app);
     window.scrollTo(0, 0);
@@ -381,7 +411,7 @@
       const ausw = s ? auswertung(u) : null;
       let status = '<span class="status">neu</span>';
       if (s?.abgeschlossen && ausw.lw) status = '<span class="status begonnen">👁 Lösungsweg angesehen</span>';
-      else if (s?.abgeschlossen) status = `<span class="status ${ausw.prozent >= 50 ? "fertig" : "begonnen"}">✓ ${ausw.prozent} %</span>`;
+      else if (s?.abgeschlossen) status = `<span class="status ${ausw.selbst * 2 >= ausw.anzahl ? "fertig" : "begonnen"}">✓ ${ausw.selbst} von ${ausw.anzahl} selbst gelöst</span>`;
       else if (s && Object.keys(s.teile).length) status = '<span class="status begonnen">begonnen</span>';
       html += `<button class="aufgabe-kachel ${s?.abgeschlossen && !ausw.lw ? "ist-fertig" : ""}" data-uebung="${u.id}">
         <span class="nr"><span class="sterne">${sterne(u.niveau)}</span> Übung ${u.id.split("-")[1]}</span><span class="titel">${esc(u.titel)}</span>${status}</button>`;
@@ -430,17 +460,33 @@
     if (!tr.aktuell) tr.aktuell = { versuche: 0, hilfe: false, fertig: false, richtig: false, eingaben: [] };
     return tr;
   }
-  const trainingsAufgabe = (th, tr) => ({ ...erzeugeTraining(th, `${stand.id}|training|${th}|${tr.nr}`), gemischt: true });
+  // Die gerade im Test verfehlten Fragen kommen im Training nicht sofort wieder (Gutachten Motivation B1)
+  function zuletztVerfehlt(th) {
+    const texte = [];
+    for (const ab of [THEMEN[th].abschnitt, ABSCHLUSS.id]) {
+      const ts = stand.tests[ab];
+      if (!ts?.abgegeben) continue;
+      for (const f of testFragen(ab, ts)) if (f.thema === th && !(ts.eingaben[f.id] != null && bewerte(f, ts.eingaben[f.id]).ok)) texte.push(f.text);
+    }
+    return texte;
+  }
+  const trainingsAufgabe = (th, tr) => ({ ...erzeugeTraining(th, `${stand.id}|training|${th}|${tr.nr}`, zuletztVerfehlt(th)), gemischt: true });
 
   function zeigeTraining(th) {
     const w = THEMEN[th], a = abschnittVonThema(th);
     const tr = trainingStand(th);
     speichern();
-    const t = trainingsAufgabe(th, tr), z = tr.aktuell;
+    const z = tr.aktuell;
+    // Die Aufgabe wird beim ersten Anzeigen gespeichert, damit sie sich nicht ändert, wenn ein neuer Test geschrieben wird
+    if (!z.frage) { z.frage = trainingsAufgabe(th, tr); speichern(); }
+    const t = z.frage;
     const punkte = Array.from({ length: TRAINING_ZIEL }, (_, i) => `<span class="punkt ${i < tr.folge ? "voll" : ""}"></span>`).join("");
     let rueck = "";
-    if (z.fertig && z.richtig) rueck = `<p class="rueck gut">✓ Richtig${z.hilfe ? ", mit Hilfe. Die nächste Aufgabe schaffst du ohne!" : "!"}</p>`;
-    else if (z.fertig) rueck = `<p class="rueck schlecht">✗ Leider nicht richtig. Richtig ist: ${t.vor && t.typ !== "auswahl" ? t.vor + " " : ""}${loesungText(t)}${t.einheit && t.typ !== "auswahl" ? " " + t.einheit : ""}</p>`;
+    const comic = COMICS.find((c) => c.thema === th);
+    if (z.fertig && z.richtig) rueck = `<p class="rueck gut">✓ Richtig${z.hilfe ? " mit Hilfe – deine Serie bleibt stehen. Versuch die nächste ohne." : "!"}</p>`;
+    else if (z.fertig) rueck = `<p class="rueck schlecht">✗ Diesmal nicht. Richtig ist: ${t.vor && t.typ !== "auswahl" ? t.vor + " " : ""}${loesungText(t)}${t.einheit && t.typ !== "auswahl" ? " " + t.einheit : ""}</p>
+      ${t.weg ? `<details class="loesungsweg" open><summary>Lösungsweg</summary><p class="klein">Vergleiche Schritt für Schritt mit deiner Rechnung: Wo weicht sie ab?</p>${t.weg}</details>` : ""}
+      ${comic ? `<div class="knopfreihe"><button class="knopf leise" id="comicZeigen">🖼 Comic zu diesem Thema ansehen</button></div>` : ""}`;
     else if (z.versuche === 1) rueck = `<p class="rueck mittel">${z.meldung || "Noch nicht richtig."} Du hast noch einen Versuch.</p>`;
     const hilfe = z.hilfe ? `<div class="hilfe"><p><b>Merkwissen:</b> ${w.merke}</p>${w.tipps.length ? `<ul>${w.tipps.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}</div>` : "";
     const geschafft = tr.folge >= TRAINING_ZIEL;
@@ -448,7 +494,8 @@
       <article class="karte aufgabe">
         <p class="klein">Training · ${esc(abschnittName(a))}</p>
         <h1>🔁 ${w.name}</h1>
-        <p class="training-stand">Richtig in Folge ohne Hilfe: <span class="punkte">${punkte}</span> ${tr.folge} von ${TRAINING_ZIEL}</p>`;
+        <p class="training-stand">Richtig in Folge ohne Hilfe: <span class="punkte">${punkte}</span> ${tr.folge} von ${TRAINING_ZIEL}</p>
+        <p class="klein">Mit Hilfe zählt eine Aufgabe nicht mit, unterbricht die Serie aber auch nicht.</p>`;
     if (geschafft) {
       html += `<section class="ergebnis feiern"><h2>Geschafft!</h2><p>Du hast ${TRAINING_ZIEL} Aufgaben in Folge ohne Hilfe richtig gelöst. Das Thema „${w.name}“ sitzt.</p>
         <div class="knopfreihe">${testKnopfNachTraining(th)}<button class="knopf leise" id="weiterTrainieren">Weiter trainieren</button><button class="knopf leise" id="zumAbschnitt">${a.id === EINGANG.id ? "Zur Übersicht" : "Zum Abschnitt"}</button></div></section>`;
@@ -462,6 +509,7 @@
     app.innerHTML = html;
     kopfVerdrahten(testZurueck(a.id));
     document.getElementById("hilfeKnopf")?.addEventListener("click", () => { z.hilfe = true; speichern(); zeigeTraining(th); });
+    document.getElementById("comicZeigen")?.addEventListener("click", () => overlay(comicBild(COMICS.find((c) => c.thema === th))));
     document.getElementById("naechste")?.addEventListener("click", () => { tr.nr++; tr.aktuell = null; speichern(); zeigeTraining(th); });
     document.getElementById("weiterTrainieren")?.addEventListener("click", () => { tr.folge = 0; tr.nr++; tr.aktuell = null; speichern(); zeigeTraining(th); });
     document.getElementById("zumAbschnitt")?.addEventListener("click", testZurueck(a.id));
@@ -480,7 +528,8 @@
         z.versuche++;
         z.eingaben.push(eingabeAlsText(t, ein));
         z.meldung = b.meldung || "";
-        if (b.ok) { z.richtig = true; z.fertig = true; tr.folge = z.hilfe ? 0 : tr.folge + 1; toast(zufallAus(LOB)); }
+        // Mit Hilfe bleibt die Serie stehen, nur ein Fehler setzt sie zurück (Gutachten Motivation A2)
+        if (b.ok) { z.richtig = true; z.fertig = true; if (!z.hilfe) tr.folge++; toast(zufallAus(LOB)); }
         else if (istAuswahl(t) || z.versuche >= 2) { z.fertig = true; tr.folge = 0; }
         if (tr.folge >= TRAINING_ZIEL) trainingGeschafft(th);
         speichern();
@@ -547,7 +596,8 @@
       const knoepfe = `<button class="knopf haupt" type="submit">Prüfen</button>${hilfeKnopf}${lwKnopf}`;
       eingabe = `<form class="eingabe" novalidate>${eingabeHtml(t, u.id + t.id, null, knoepfe)}<p class="fehler" role="alert"></p></form>`;
     }
-    const weg = ts.lw || ts.fertig ? `<details class="loesungsweg" ${ts.lw ? "open" : ""}><summary>Lösungsweg</summary>${t.weg}</details>` : "";
+    const offen = ts.lw || (ts.fertig && !ts.richtig);
+    const weg = ts.lw || ts.fertig ? `<details class="loesungsweg" ${offen ? "open" : ""}><summary>Lösungsweg</summary>${ts.fertig && !ts.richtig && !ts.lw ? '<p class="klein">Vergleiche Schritt für Schritt mit deiner Rechnung: Wo weicht sie ab?</p>' : ""}${t.weg}</details>` : "";
     return `
       <div class="teil-kopf"><b>${t.id})</b></div>
       <p class="aufgabentext">${t.text}</p>
@@ -625,11 +675,13 @@
     }
     const liste = uebungenVon(u.abschnitt);
     const naechste = liste.slice(liste.indexOf(u) + 1).find((x) => !stand.uebungen[x.id]?.abgeschlossen) || liste.find((x) => !stand.uebungen[x.id]?.abgeschlossen);
-    const satz = ausw.lw ? `Bei ${ausw.lw} Teilaufgabe(n) hast du den Lösungsweg angesehen. Rechne die Übung später noch einmal ohne Lösungsweg.`
-      : ausw.prozent === 100 ? "Perfekt! Alle Teilaufgaben richtig." : ausw.prozent >= 75 ? "Sehr gut gemacht!" : ausw.prozent >= 50 ? "Gute Arbeit, du bist auf dem richtigen Weg." : "Dranbleiben lohnt sich! Lies das Merkwissen noch einmal und rechne die Übung später neu.";
+    const anteil = ausw.selbst / ausw.anzahl;
+    const satz = ausw.lw ? `Bei ${ausw.lw} Teilaufgabe(n) hast du den Lösungsweg angesehen. Rechne sie später noch einmal selbst.`
+      : anteil === 1 ? "Alle Teilaufgaben selbst gelöst. Stark!" : anteil >= 0.75 ? "Fast alles selbst gelöst. Sehr gut!" : anteil >= 0.5 ? "Du bist auf dem richtigen Weg. Schau dir die Lösungswege der übrigen Teilaufgaben an."
+      : "Das Thema braucht noch Zeit. Lies die Lösungswege, frag nach, wenn etwas unklar ist, und rechne die Übung später noch einmal.";
     box.innerHTML = `
-      <section class="karte ergebnis ${ausw.prozent >= 75 && !ausw.lw ? "feiern" : ""}">
-        <h2>Übung abgeschlossen: ${ausw.punkte} von ${ausw.max} Punkten (${ausw.prozent} %)</h2>
+      <section class="karte ergebnis ${anteil >= 0.75 && !ausw.lw ? "feiern" : ""}">
+        <h2>Übung abgeschlossen: ${ausw.selbst} von ${ausw.anzahl} Teilaufgaben selbst gelöst</h2>
         <p>${satz}</p>
         <p class="klein" id="sendestatus">${s.gesendet ? "✓ Ergebnis wurde eingetragen." : "Ergebnis wird eingetragen …"}</p>
         <div class="knopfreihe">
@@ -749,20 +801,30 @@
     const ts = testStand(ab);
     const { punkte, max, prozent } = ts.ergebnis;
     const falscheThemen = [...new Set(fragen.filter((f) => !(ts.eingaben[f.id] != null && bewerte(f, ts.eingaben[f.id]).ok)).map((f) => f.thema))];
-    const erreicht = abschnittOderAbschlussBeherrscht(ab);
-    const urteil = ab === EINGANG.id
-      ? (erreicht ? "Dein Vorwissen aus Klasse 9 sitzt. Los geht’s mit Abschnitt 1!" : "Frische zuerst die Themen unten mit dem Auffrischungstraining auf. Danach kannst du den Eingangstest wiederholen oder direkt mit Abschnitt 1 beginnen.")
-      : erreicht
-      ? (istAbschluss ? "Ziel erreicht: Du beherrschst das Rechnen mit Potenzen!" : `Ziel erreicht: Du beherrschst Abschnitt ${a.nr}.`) + (prozent < 100 ? " Schau dir die Fehler unten trotzdem an." : "")
-      : istAbschluss && prozent >= ZIEL()
-        ? `Ziel noch nicht erreicht: In ${abschlussLuecken().map((x) => "Abschnitt " + x.nr).join(", ")} waren es mehr als ein Fehler. Trainiere die Themen unten und schreib dann einen neuen Abschlusstest.`
-        : `Ziel noch nicht erreicht (mindestens ${ZIEL()} %). Trainiere die Themen unten mit neuen Zahlen und mach dann einen neuen Test.`;
+    const erreicht = abschnittOderAbschlussBeherrscht(ab), diesmal = prozent >= ZIEL();
     const richtig = (f) => ts.eingaben[f.id] != null && bewerte(f, ts.eingaben[f.id]).ok;
+    // Zuerst zeigen, was schon sitzt (Gutachten Motivation A3)
+    const sitzt = [...new Set(fragen.map((f) => f.thema))].filter((th) => !falscheThemen.includes(th));
+    const unterwegs = sitzt.length ? `Du bist auf dem Weg: ${sitzt.length === 1 ? "Ein Thema sitzt" : `${sitzt.length} Themen sitzen`} schon. Für die übrigen trainierst du jetzt gezielt mit neuen Zahlen; danach schreibst du einen neuen Test.`
+      : "Gut, dass du jetzt weißt, wo du stehst. Trainiere die Themen unten Schritt für Schritt mit neuen Zahlen; danach schreibst du einen neuen Test.";
+    const urteil = ab === EINGANG.id
+      ? (erreicht ? "Dein Vorwissen aus Klasse 9 sitzt. Los geht’s mit Abschnitt 1!" : "Gut, dass du jetzt weißt, wo du startest. Die Themen unten frischst du in wenigen Minuten auf – dann geht’s los mit Abschnitt 1.")
+      : erreicht && diesmal
+      ? (istAbschluss ? "Ziel erreicht: Du beherrschst das Rechnen mit Potenzen!" : `Ziel erreicht: Du beherrschst Abschnitt ${a.nr}.`) + (prozent < 100 ? " Schau dir die Fehler unten trotzdem an." : "")
+      : erreicht
+      ? `Dieser Test lag unter dem Ziel. Du hast den Abschnitt aber schon beherrscht, und das bleibt so. Schau dir die Themen unten noch einmal an.`
+      : istAbschluss && diesmal
+        ? `Fast geschafft: In ${abschlussLuecken().map((x) => "Abschnitt " + x.nr).join(", ")} waren es mehr als ein Fehler. Trainiere die Themen unten und schreib dann einen neuen Abschlusstest.`
+        : unterwegs;
+    // Nach zwei Tests in Folge unter 50 %: Unterstützung holen (Gutachten Motivation B9)
+    const v = ts.verlauf, zweimalSchwach = ab !== EINGANG.id && v.length >= 2 && v[v.length - 1] < 50 && v[v.length - 2] < 50;
     let html = kopf(zurueckText(ab)) + `
       <section class="karte ergebnis ${erreicht ? "feiern" : ""}">
         <p class="klein">Test zur Selbstkontrolle · ${testOrt(ab)} · Durchgang ${ts.durchgang}</p>
-        <h1>${punkte} von ${max} Punkten (${prozent} %)</h1>
+        <h1>${ab === EINGANG.id ? "Dein Startpunkt" : erreicht && diesmal ? "Ziel erreicht" : "Dein Ergebnis"}</h1>
+        <p><b>${punkte} von ${max} Fragen richtig</b> (${prozent} %)</p>
         <p>${urteil}</p>
+        ${zweimalSchwach ? '<p class="hinweis-hilfe">🤝 <b>Hol dir Unterstützung:</b> Zeig deiner Lehrkraft oder deinem Lernpartner diese Seite. Zu zweit geht es oft schneller.</p>' : ""}
         <p class="klein" id="sendestatus">Ergebnis wird eingetragen …</p>
       </section>`;
     if (istAbschluss) {
@@ -773,8 +835,9 @@
           ${n < ABSCHLUSS.jeAbschnitt - 1 && schwach ? `<div class="knopfreihe hier-ueben"><span class="klein">Hier noch üben:</span><button class="knopf leise" data-training="${schwach}">🔁 ${THEMEN[schwach].name}</button></div>` : ""}`;
       }).join("") + `</div><p class="klein">Tippe auf einen Abschnitt, um dort weiterzuüben.</p></section>`;
     }
+    if (sitzt.length && falscheThemen.length) html += `<section class="karte sitzt"><h2>✓ Das sitzt schon</h2><ul>${sitzt.map((th) => `<li>${THEMEN[th].name}</li>`).join("")}</ul></section>`;
     if (falscheThemen.length) {
-      html += `<section class="karte wiederholen"><h2>🔁 Das solltest du wiederholen</h2>` +
+      html += `<section class="karte wiederholen"><h2>🔁 Das trainierst du jetzt</h2>` +
         falscheThemen.map((th) => `<div class="empfehlung"><h3>${istAbschluss ? `Abschnitt ${ABSCHNITTE.find((x) => x.id === THEMEN[th].abschnitt).nr} · ` : ""}${THEMEN[th].name}</h3><p>${THEMEN[th].merke}</p><div class="knopfreihe"><button class="knopf leise" data-training="${th}">🔁 Trainieren</button></div></div>`).join("") +
         `</section>`;
     }
@@ -784,7 +847,7 @@
       const ok = ein != null && bewerte(f, ein).ok;
       html += `<li class="teil ${ok ? "ist-richtig" : "ist-falsch"}"><div class="teil-kopf"><b>Frage ${f.id}</b>${istAbschluss ? ` <span class="klein">· aus Abschnitt ${ABSCHNITTE.find((x) => x.id === f.abschnitt).nr}</span>` : ""}</div><p class="aufgabentext">${f.text}</p>
         <p class="rueck ${ok ? "gut" : "schlecht"}">${ok ? "✓ Richtig" : "✗ Nicht richtig"} · Deine Antwort: ${ein == null ? "keine" : antwortAnzeige(f, ein)}</p>
-        ${ok ? "" : `<p class="klein">Richtig ist: ${f.vor && f.typ !== "auswahl" ? f.vor + " " : ""}${loesungText(f)}${f.einheit && f.typ !== "auswahl" ? " " + f.einheit : ""}</p>`}</li>`;
+        ${ok ? "" : `<p class="klein">Richtig ist: ${f.vor && f.typ !== "auswahl" ? f.vor + " " : ""}${loesungText(f)}${f.einheit && f.typ !== "auswahl" ? " " + f.einheit : ""}</p>${f.weg ? `<details class="loesungsweg"><summary>Lösungsweg</summary>${f.weg}</details>` : ""}`}</li>`;
     }
     html += `</ol><div class="knopfreihe">${offeneThemen(ab).length ? "" : `<button class="knopf haupt" id="neuerTest">${istAbschluss ? "Neuer Abschlusstest" : "Neuer Test mit neuen Zahlen"}</button>`}<button class="knopf leise" id="zumAbschnitt">${aufUebersicht(ab) ? "Zur Übersicht" : "Zum Abschnitt"}</button></div>
       ${offeneThemen(ab).length ? '<p class="klein">Einen neuen Test kannst du starten, sobald du die Themen oben trainiert hast.</p>' : ""}</section>`;
@@ -834,7 +897,7 @@
   function zeigeKarte(thema, automatisch) {
     const w = THEMEN[thema];
     overlay(`
-      ${automatisch ? `<p class="klein">Bei diesem Thema hat es jetzt ${stand.themaFehler[thema]}-mal nicht geklappt. Eine kurze Wiederholung hilft!</p>` : ""}
+      ${automatisch ? '<p class="klein">Dieses Thema ist noch wackelig – eine kurze Wiederholung hilft.</p>' : ""}
       <h2>🔁 ${w.name}</h2>
       <div class="merke"><p>${w.merke}</p></div>
       ${COMICS.filter((c) => c.thema === thema).map((c) => comicBild(c)).join("")}

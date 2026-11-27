@@ -258,3 +258,10 @@ textarea:focus-visible, select:focus-visible { outline: 3px solid var(--navy); o
 .satz { display: block; margin: 8px 0; }
 .satz span { display: block; font-family: var(--formel); margin-bottom: 4px; }
 .satz input { max-width: none; }
+/* Schritte je Abschnitt, Ergebnisseiten */
+.stufen { display: flex; flex-wrap: wrap; gap: 4px; }
+.stufe { font-family: var(--sans); font-size: 0.75rem; border: 1px solid var(--linie); border-radius: 99px; padding: 1px 8px; color: var(--gedaempft); }
+.stufe.ok { background: var(--gut-flaeche); border-color: var(--gut); color: var(--gut); font-weight: 600; }
+.sitzt { border-color: var(--gut); background: var(--gut-flaeche); }
+.sitzt h2 { color: var(--gut); }
+.hinweis-hilfe { background: var(--grau); border-left: 4px solid var(--navy); border-radius: 0 8px 8px 0; padding: 8px 12px; }
