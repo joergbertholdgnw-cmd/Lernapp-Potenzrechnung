@@ -79,7 +79,7 @@ window.ErkundenAnsicht = function (k) {
     if (s.art === "auswahl") return ein == null ? { leer: "Wähle zuerst eine Antwort." } : { ok: Number(ein) === (s.richtig ?? 0), text: s.rueck?.[Number(ein)] };
     if (s.art === "zahl") {
       if (zahl(ein) == null) return { leer: "Gib eine Zahl ein, z. B. 0,25 oder 1/4." };
-      const ok = istRichtig(ein, s.wert, { exakt: true });
+      const ok = istRichtig(ein, s.wert, s.toleranz ? { toleranz: s.toleranz } : { exakt: true });
       return { ok, text: ok ? "" : (s.fehler || []).find((f) => istRichtig(ein, f.wert))?.text };
     }
     if (ein.some((x) => x === "")) return { leer: s.art === "zuordnung" ? "Wähle für jede Karte etwas aus." : "Fülle alle Felder aus." };
@@ -145,21 +145,25 @@ window.ErkundenAnsicht = function (k) {
   // sprung: true = zum neuen Schritt rollen, false = Stelle behalten, sonst nach oben
   function zeige(id, sprung) {
     const e = ERKUNDUNGEN.find((x) => x.id === id), es = erkundungStand(id);
-    const aktuell = e.schritte.findIndex((s) => !schrittStand(id, s.id).fertig);
-    const ende = aktuell < 0, bis = ende ? e.schritte.length : aktuell + 1;
+    let aktuell = e.schritte.findIndex((s) => !schrittStand(id, s.id).fertig);
+    // Ein Rätsel geht nach der Schätzung erst weiter, wenn die passende Übung erledigt ist
+    const gesperrt = aktuell > 0 && e.freiNach && !k.stand().uebungen?.[e.freiNach]?.abgeschlossen;
+    const ende = aktuell < 0, bis = ende ? e.schritte.length : gesperrt ? aktuell : aktuell + 1;
     const oben = window.scrollY;
     let html = k.kopf(k.abschnitt(e.abschnitt)) + `<article class="karte aufgabe erkundung">
-      <p class="klein">${e.kern ? "Erkundung für alle" : "Forscherauftrag (freiwillig)"} · ${e.sozialform} · etwa ${e.dauer} Minuten${e.material ? ` · du brauchst: ${e.material}` : ""}</p>
-      <h1>🔍 ${e.titel}</h1>
-      <p class="forscherfrage"><b>Forscherfrage:</b> ${e.frage}</p>
+      <p class="klein">${art(e)} · ${e.sozialform} · etwa ${e.dauer} Minuten${e.material ? ` · du brauchst: ${e.material}` : ""}</p>
+      <h1>${symbol(e)} ${e.titel}</h1>
+      <p class="forscherfrage"><b>${e.typ === "raetsel" ? "Rätsel" : e.typ === "wahl" ? "Herausforderung" : "Forscherfrage"}:</b> ${e.frage}</p>
       <p class="klein">Hier geht es ums Herausfinden, nicht um Punkte. Du darfst so oft probieren, wie du willst.${e.hinweis ? " " + e.hinweis : ""}</p>
       ${e.sozialform.includes("zu zweit") ? '<p class="klein">Zu zweit: Jede Person tippt auf dem eigenen Gerät. Erst besprechen, dann eintippen, und erst weitergehen, wenn beide so weit sind. Wer allein arbeitet, erklärt die Vermutung laut oder schreibt sie ins Heft.</p>' : ""}
       <p class="klein">Schritt ${bis} von ${e.schritte.length}</p>
-      <ol class="teile">${e.schritte.slice(0, bis).map((s) => schrittHtml(e, s)).join("")}</ol>`;
+      <ol class="teile">${e.schritte.slice(0, bis).map((s) => schrittHtml(e, s)).join("")}</ol>
+      ${gesperrt ? `<p class="sperre">🔒 Deine Schätzung ist gespeichert. Lösen kannst du das Rätsel, sobald du die Übung „${UEBUNGEN.find((u) => u.id === e.freiNach).titel}“ erledigt hast. Dann hast du das Werkzeug dafür.</p>
+        <div class="knopfreihe"><button class="knopf haupt" id="zurUebung">Zur Übung</button></div>` : ""}`;
     if (ende) {
-      const kernOffen = e.kern ? null : ERKUNDUNGEN.find((x) => x.abschnitt === e.abschnitt && x.kern && !erledigt(x.id));
-      const forscher = e.kern ? ERKUNDUNGEN.find((x) => x.abschnitt === e.abschnitt && !x.kern && !erledigt(x.id)) : null;
-      html += `<section class="karte ergebnis feiern" id="erkundungEnde"><h2>Erkundung abgeschlossen</h2>
+      const kernOffen = e.kern || e.typ ? null : ERKUNDUNGEN.find((x) => x.abschnitt === e.abschnitt && x.kern && !erledigt(x.id));
+      const forscher = e.kern ? ERKUNDUNGEN.find((x) => x.abschnitt === e.abschnitt && !x.kern && !x.typ && !erledigt(x.id)) : null;
+      html += `<section class="karte ergebnis feiern" id="erkundungEnde"><h2>${e.typ === "raetsel" ? "Rätsel gelöst!" : e.typ === "wahl" ? "Herausforderung geschafft!" : "Erkundung abgeschlossen"}</h2>
         <p><b>Das gehört in dein Heft:</b> die Forscherfrage, deine Antwort in eigenen Worten, ein Beispiel${e.kern ? " und wann die Regel gilt" : ""}.</p>
         ${e.kern ? "<p><b>Stopp:</b> Vergleicht eure Antworten zuerst zu zweit, dann in der Klasse. Danach helfen dir Merkwissen und Übungen.</p>" : "<p>Stellt eure Ergebnisse in der Klasse vor.</p>"}
         <p class="klein">Deine Lehrkraft sieht, dass du fertig bist, wie oft du probiert und ob du Denkanstöße oder Auflösungen benutzt hast. Deine Texte und Eingaben bleiben auf diesem Gerät.</p>
@@ -171,7 +175,7 @@ window.ErkundenAnsicht = function (k) {
     }
     k.app.innerHTML = html + "</article>";
     k.kopfVerdrahten(() => k.zeigeAbschnitt(e.abschnitt));
-    if (ende) verdrahteEnde(e, es); else verdrahte(e, e.schritte[aktuell]);
+    if (ende) verdrahteEnde(e, es); else if (gesperrt) document.getElementById("zurUebung").addEventListener("click", () => k.zeigeUebung(e.freiNach)); else verdrahte(e, e.schritte[aktuell]);
     if (sprung === undefined) window.scrollTo(0, 0);
     else if (sprung) document.getElementById(ende ? "erkundungEnde" : "schritt-" + e.schritte[Math.max(0, aktuell - 1)].id)?.scrollIntoView({ block: "start" });
     else window.scrollTo(0, oben);
@@ -224,12 +228,37 @@ window.ErkundenAnsicht = function (k) {
     k.sendestatus(antwort, () => { es.gesendet = true; k.speichern(); });
   }
 
-  // Kacheln für die Abschnittsseite
+  const art = (e) => (e.kern ? "Erkundung für alle" : e.typ === "raetsel" ? "Rätsel des Abschnitts" : e.typ === "wahl" ? "Herausforderung zur Wahl" : "Forscherauftrag (freiwillig)");
+  const symbol = (e) => (e.typ === "raetsel" ? "🧩" : e.typ === "wahl" ? "🏔" : "🔍");
+  const raetselVon = (ab) => ERKUNDUNGEN.find((e) => e.abschnitt === ab && e.typ === "raetsel");
+  // Rätsel: begonnen (geschätzt), aber nicht gelöst, und die Übung ist schon erledigt
+  const raetselWartet = (ab) => {
+    const e = raetselVon(ab);
+    return !!e && begonnen(e.id) && !erledigt(e.id) && !!k.stand().uebungen?.[e.freiNach]?.abgeschlossen;
+  };
+  function raetselKarte(ab) {
+    const e = raetselVon(ab);
+    if (!e) return "";
+    const st = erledigt(e.id) ? "✓ gelöst" : raetselWartet(ab) ? "Jetzt lösen" : begonnen(e.id) ? `Schätzung gespeichert – lösbar nach der Übung „${UEBUNGEN.find((u) => u.id === e.freiNach).titel}“` : "Erst schätzen, später lösen";
+    return `<section class="karte raetsel-karte"><h2>🧩 Rätsel des Abschnitts</h2><p class="raetsel-frage">${e.frage}</p>
+      <div class="knopfreihe"><button class="knopf ${erledigt(e.id) ? "leise" : "haupt"}" data-erkundung="${e.id}">${erledigt(e.id) ? "Rätsel ansehen" : begonnen(e.id) ? "Zum Rätsel" : "Schätzen"}</button><span class="klein">${st}</span></div></section>`;
+  }
+  function wahlKarte(ab) {
+    const liste = ERKUNDUNGEN.filter((e) => e.abschnitt === ab && e.typ === "wahl");
+    if (!liste.length) return "";
+    return `<section class="karte wahl-karte"><h2>🏔 Herausforderung zur Wahl</h2><p>Such dir eine der beiden Aufgaben aus. Wer mag, schafft beide.</p>
+      <div class="raster">${liste.map(kachel).join("")}</div></section>`;
+  }
+  const kachel = (e) => `<button class="aufgabe-kachel ${erledigt(e.id) ? "ist-fertig" : ""}" data-erkundung="${e.id}">
+      <span class="nr">${e.kern ? "Für alle" : e.typ === "wahl" ? "Zur Wahl" : "Freiwillig"} · etwa ${e.dauer} min</span><span class="titel">${symbol(e)} ${e.titel}</span><span class="klein">${e.frage}</span>
+      <span class="status ${erledigt(e.id) ? "fertig" : begonnen(e.id) ? "begonnen" : ""}">${erledigt(e.id) ? "✓ geschafft" : begonnen(e.id) ? "begonnen" : "neu"}</span></button>`;
+
+  // Kacheln der Erkundungen für die Abschnittsseite
   function kacheln(ab) {
-    return ERKUNDUNGEN.filter((e) => e.abschnitt === ab).map((e) => `<button class="aufgabe-kachel ${erledigt(e.id) ? "ist-fertig" : ""}" data-erkundung="${e.id}">
+    return ERKUNDUNGEN.filter((e) => e.abschnitt === ab && !e.typ).map((e) => `<button class="aufgabe-kachel ${erledigt(e.id) ? "ist-fertig" : ""}" data-erkundung="${e.id}">
       <span class="nr">${e.kern ? "Für alle" : "Freiwillig"} · etwa ${e.dauer} min</span><span class="titel">🔍 ${e.titel}</span><span class="klein">${e.frage}</span>
       <span class="status ${erledigt(e.id) ? "fertig" : begonnen(e.id) ? "begonnen" : ""}">${erledigt(e.id) ? "✓ erkundet" : begonnen(e.id) ? "begonnen" : "neu"}</span></button>`).join("");
   }
   const kernFertig = (ab) => ERKUNDUNGEN.filter((e) => e.abschnitt === ab && e.kern).every((e) => erledigt(e.id));
-  return { zeige, kacheln, kernFertig, erledigt };
+  return { zeige, kacheln, kernFertig, erledigt, raetselKarte, wahlKarte, raetselWartet };
 };

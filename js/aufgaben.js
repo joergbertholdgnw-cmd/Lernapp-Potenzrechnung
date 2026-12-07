@@ -853,7 +853,14 @@
         else f.push({ thema: "stamm", kern: `pot${a}|1|${n}`, text: `Bestimme die Zahl b mit ${P("b", `1/${n}`)} = ${x}.`, vor: "b =", wert: a, pruef: `I(${x})**${n}`,
           fehler: [F(x * n, `Wenn die ${n}. Wurzel aus b ${x} ist, dann ist b = ${P(x, n)}, nicht ${x} · ${n}.`)],
           weg: `${P("b", `1/${n}`)} = ${W(n, "b")} = ${x}, also b = ${P(x, n)} = ${zf(a)}` }); }
-      { const [a, m, n] = w([[8, 2, 3], [16, 3, 4], [100, 3, 2], [4, 5, 2], [25, 3, 2], [32, 2, 5], [9, 3, 2], [64, 2, 3], [125, 2, 3]]); const x = Math.round(a ** (m / n)), wu = Math.round(a ** (1 / n));
+      // Kontextfrage (Gesetz von Kleiber) im Wechsel mit der reinen Rechenaufgabe
+      if (r() < 0.35) { const [k, z, nn] = w([[16, 8, 1], [81, 27, 1], [256, 64, 1], [625, 125, 1], [4096, 512, 1], [10000, 1000, 1], [1 / 16, 1, 8], [1 / 81, 1, 27]]); const leicht = k < 1;
+        f.push({ thema: "rational", kern: `kleiber${k}`, text: leicht ? `Der Energiebedarf von Säugetieren wächst mit ${P("m", "3/4")}. Ein Tier wiegt ${B(1, 1 / k)} so viel wie ein anderes. Berechne, welcher Bruchteil der Energie ihm genügt. <span class="klein">Gib das Ergebnis als Bruch an.</span>`
+            : `Der Energiebedarf von Säugetieren wächst mit ${P("m", "3/4")}. Ein Tier ist ${zf(k)}-mal so schwer wie ein anderes. Berechne, wievielmal so viel Energie es braucht.`,
+          ...(leicht ? { exakt: true, loesung: `1/${nn}` } : {}), wert: z / nn, pruef: leicht ? `R(1,${1 / k})**R(3,4)` : `I(${k})**R(3,4)`,
+          fehler: [F(k * 0.75, `${P("k", "3/4")} ist nicht k · 3/4. Ziehe die 4. Wurzel und potenziere dann mit 3.`), F(k, "Der Bedarf wächst langsamer als die Masse.")].filter((x) => Math.abs(x.wert - z / nn) > 1e-9),
+          weg: `${P(leicht ? `(${B(1, 1 / k)})` : zf(k), "3/4")} = ${P(`(${W(4, leicht ? B(1, 1 / k) : zf(k))})`, 3)} = ${P(leicht ? `(${B(1, Math.round((1 / k) ** 0.25))})` : Math.round(k ** 0.25), 3)} = ${leicht ? B(1, nn) : zf(z)}` }); }
+      else { const [a, m, n] = w([[8, 2, 3], [16, 3, 4], [100, 3, 2], [4, 5, 2], [25, 3, 2], [32, 2, 5], [9, 3, 2], [64, 2, 3], [125, 2, 3]]); const x = Math.round(a ** (m / n)), wu = Math.round(a ** (1 / n));
         f.push({ thema: "rational", kern: `pot${a}|${m}|${n}`, text: P(a, `${m}/${n}`), wert: x, pruef: `I(${a})**R(${m},${n})`,
           fehler: [F((a * m) / n, `${P("a", `${m}/${n}`)} ist nicht a · ${m} : ${n}. Ziehe erst die ${n}. Wurzel, dann potenziere mit ${m}.`)].filter((y) => y.wert !== x),
           weg: `${P(a, `${m}/${n}`)} = ${P(`(${W(n, a)})`, m)} = ${P(wu, m)} = ${zf(x)}` }); }
@@ -917,7 +924,13 @@
           fehler: mal ? [F((p + s) / (q + t), "Brüche addiert man nicht, indem man Zähler und Nenner addiert. Bringe sie auf einen gemeinsamen Nenner.")].filter((x) => Math.abs(x.wert - z / n) > 1e-9)
             : [F((p * t + s * q) / (q * t), "Beim Dividieren werden die Exponenten subtrahiert.")],
           weg: `${P("a", `${p}/${q} ${mal ? "+" : "−"} ${s}/${t}`)} = ${P("a", `${p * t}/${q * t} ${mal ? "+" : "−"} ${s * q}/${q * t}`)} = ${P("a", bruchText(z, n))}` }); }
-      if (r() < 0.5) { const b = w([2, 3, 5]), n = ganz(3, 6);
+      const sorte = r();
+      // Fehleranalyse: Wo hat Patzi falsch gerechnet?
+      if (sorte < 0.34) { const b = w([2, 3, 5, 7]), v = w(["n", "m", "k"]);
+        f.push(mische(r, { thema: "summe", typ: "auswahl", text: `Patzi vereinfacht ${P(b, v)} · ${P(b, v)} + ${P(b, v)}. Schritt 1: ${P(b, v)} · ${P(b, v)} = ${P(b, `2${v}`)}. Schritt 2: ${P(b, `2${v}`)} + ${P(b, v)} = ${P(b, `3${v}`)}. Entscheide, wo der Fehler steckt.`,
+          optionen: ["In Schritt 2: Für eine Summe gibt es kein Potenzgesetz.", `In Schritt 1: Richtig wäre ${P(b, `${v}²`)}.`, "Nirgends: Beide Schritte sind richtig."],
+          weg: `Schritt 1 ist richtig (gleiche Basis: Exponenten addieren). In Schritt 2 wird eine Summe wie ein Produkt behandelt. ${P(b, `2${v}`)} + ${P(b, v)} lässt sich nur als ${P(b, v)} · (${P(b, v)} + 1) schreiben.` })); }
+      else if (sorte < 0.67) { const b = w([2, 3, 5]), n = ganz(3, 6);
         f.push(mische(r, { thema: "summe", typ: "auswahl", text: "Entscheide, welche Umformung richtig ist.",
           optionen: [`${b} · ${P(b, n)} = ${P(b, n + 1)}`, `${P(b, n)} + ${P(b, n)} = ${P(b, 2 * n)}`, `${P(b, n)} · ${P(b, 2)} = ${P(b, 2 * n)}`, `${P(b, n)} + ${P(b, 2)} = ${P(b, n + 2)}`],
           weg: `${b} · ${P(b, n)} = ${P(b, 1)} · ${P(b, n)} = ${P(b, n + 1)}. Für Summen wie ${P(b, n)} + ${P(b, n)} gibt es kein Potenzgesetz: Das ist 2 · ${P(b, n)}.` })); }

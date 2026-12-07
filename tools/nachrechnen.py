@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sympy import (Integer as I, Rational as R, Symbol, expand, floor, log, nsimplify, powsimp,
+from sympy import (Integer as I, Rational as R, Symbol, ceiling, expand, floor, log, nsimplify, powsimp,
                    root, sign, simplify, sqrt, sympify)
 
 ordner = Path(__file__).resolve().parent.parent
@@ -26,7 +26,7 @@ def ex(term):
     return exv(term, x)
 
 
-NAMEN = {"I": I, "R": R, "x": x, "y": y, "log": log, "root": root, "sqrt": sqrt, "floor": floor,
+NAMEN = {"I": I, "R": R, "x": x, "y": y, "log": log, "root": root, "sqrt": sqrt, "floor": floor, "ceiling": ceiling,
          "nsimplify": nsimplify, "expand": expand, "simplify": simplify, "sign": sign, "ex": ex, "exv": exv}
 
 js = r"""

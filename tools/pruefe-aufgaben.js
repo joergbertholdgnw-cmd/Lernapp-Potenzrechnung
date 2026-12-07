@@ -167,12 +167,23 @@ function pruefeTeil(name, t, still) {
 // Erkundungen: Aufbau, Reihenfolge der Phasen, Eingaben und Gegenbeispiele
 const ARTEN = ["schaetzen", "tabelle", "text", "zahl", "auswahl", "zuordnung", "gegenbeispiel"];
 for (const ab of A.ABSCHNITTE) if (ERKUNDUNGEN.filter((e) => e.abschnitt === ab.id && e.kern).length !== 1) melde(`Abschnitt ${ab.nr}: nicht genau eine Erkundung für alle`);
+// Rätsel und Herausforderungen: je Abschnitt ein Rätsel mit Schätzung zuerst und gültiger Übung, zwei Wahlaufgaben
+for (const ab of A.ABSCHNITTE) {
+  const r = ERKUNDUNGEN.filter((e) => e.abschnitt === ab.id && e.typ === "raetsel");
+  if (r.length !== 1) melde(`Abschnitt ${ab.nr}: nicht genau ein Rätsel`);
+  for (const e of r) {
+    if (e.schritte[0].art !== "schaetzen") melde(`Rätsel ${e.id}: beginnt nicht mit einer Schätzung`);
+    const u = A.UEBUNGEN.find((x) => x.id === e.freiNach);
+    if (!u || u.abschnitt !== ab.id || u.niveau > 2) melde(`Rätsel ${e.id}: freiNach passt nicht`);
+  }
+  if (ERKUNDUNGEN.filter((e) => e.abschnitt === ab.id && e.typ === "wahl").length !== 2) melde(`Abschnitt ${ab.nr}: nicht genau zwei Wahlaufgaben`);
+}
 for (const e of ERKUNDUNGEN) {
   if (!/^E[1-4]-\d$/.test(e.id) || Number(e.id[1]) !== e.abschnitt) melde(`Erkundung ${e.id}: Kennung passt nicht zum Abschnitt`);
   if (!e.frage || !e.titel || !e.dauer || !e.sozialform) melde(`Erkundung ${e.id}: Kopfangaben fehlen`);
   if (e.schritte.map((s) => s.id).join("") !== "abcdefghijkl".slice(0, e.schritte.length)) melde(`Erkundung ${e.id}: Schritte heißen ${e.schritte.map((s) => s.id).join("")}`);
   const phasen = e.schritte.map((s) => s.phase);
-  if (e.id !== "E4-3" && !(phasen.indexOf("Vermuten") >= 0 || phasen.indexOf("Prüfen") >= 0)) melde(`Erkundung ${e.id}: weder Vermuten noch Prüfen`);
+  if (!e.typ && e.titel !== "Immer, manchmal, nie?" && !(phasen.indexOf("Vermuten") >= 0 || phasen.indexOf("Prüfen") >= 0)) melde(`Erkundung ${e.id}: weder Vermuten noch Prüfen`);
   if (e.kern) for (const p of ["Erkunden", "Vermuten", "Prüfen", "Begründen", "Übertragen"]) if (!phasen.includes(p)) melde(`Erkundung ${e.id}: Phase ${p} fehlt`);
   for (const s of e.schritte) {
     const name = `Erkundung ${e.id}${s.id}`;
@@ -191,8 +202,9 @@ for (const e of ERKUNDUNGEN) {
       }
     }
     if (s.art === "zahl") {
-      if (!s.pruef || !istRichtig(s.loesung || deutsch(s.wert), s.wert, { exakt: true })) melde(`${name}: Sollwert`);
-      for (const f of s.fehler || []) if (!f.text || istRichtig(deutsch(Math.round(f.wert * 1e6) / 1e6), s.wert, { exakt: true })) melde(`${name}: Fehleingabe ${f.wert}`);
+      const regel = s.toleranz ? { toleranz: s.toleranz } : { exakt: true };
+      if (!s.pruef || !istRichtig(s.loesung || deutsch(s.wert), s.wert, regel)) melde(`${name}: Sollwert`);
+      for (const f of s.fehler || []) if (!f.text || istRichtig(deutsch(Math.round(f.wert * 1e6) / 1e6), s.wert, regel)) melde(`${name}: Fehleingabe ${f.wert}`);
     }
     if (s.art === "auswahl") {
       if (s.optionen.length !== 3 || new Set(s.optionen).size !== 3) melde(`${name}: nicht drei verschiedene Antworten`);

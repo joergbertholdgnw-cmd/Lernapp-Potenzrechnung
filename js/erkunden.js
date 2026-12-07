@@ -15,6 +15,9 @@
  *                       grund: true = kurze Begründung verlangt
  *   art "zuordnung"     karten: [{ text, richtig (Index), pruef? }], optionen (nur Text); ordnen: true = Reihenfolge bilden
  *   art "gegenbeispiel" felder, pruefe(werte) → { ok, text }, beispiel
+ *   typ     fehlt bei Erkundungen; "raetsel" (Rätsel des Abschnitts) oder "wahl" (Herausforderung zur Wahl)
+ *   freiNach  Übung, nach der ein Rätsel über die Schätzung hinaus weitergeht
+ *   toleranz  bei Zahlen: erlaubte relative Abweichung (sonst exakt)
  *   hilfe   Denkanstoß auf Knopfdruck; nach zwei Fehlversuchen kann man sich die Auflösung zeigen lassen
  *   nach    Einordnung, die nach dem Lösen erscheint
  */
@@ -332,6 +335,208 @@
           rueck: [["", "Welches Gegenbeispiel habt ihr? Rechnet es nach.", "Sucht ein passendes Beispiel. Findet ihr eines?"], ["Sucht ein Gegenbeispiel.", "", "Sucht ein passendes Beispiel."], ["Sucht ein Gegenbeispiel.", "Welches passende Beispiel habt ihr? Rechnet es nach.", ""]][richtig],
         hilfe: ["Probiere eine positive und eine negative Basis.", "Probiere die Basis 2 mit kleinen Exponenten.", "Was ist der Kehrwert?", "Probiere 1 000 000. Wie viele Ziffern hat die Zahl?", "Probiere auch eine Zahl zwischen 0 und 1.", "Probiere a = b = 1 und denke an das Volumen von Würfeln.", "Welches Potenzgesetz passt?"][i] }))
         .concat([{ id: "h", phase: "Beurteilen", art: "text", text: "Erfinde selbst eine Behauptung über Potenzen für deine Lernpartnerin oder deinen Lernpartner und notiere dazu, ob sie immer, manchmal oder nie stimmt.", platz: "Behauptung: …", offen: true, vergleich: "Prüft gemeinsam: Gibt es ein passendes Beispiel? Gibt es ein Gegenbeispiel? Lässt sich „immer“ oder „nie“ begründen?" }])
+    },
+    // ───────────── Rätsel des Abschnitts und Herausforderungen zur Wahl ─────────────
+    // typ "raetsel": überraschende Frage am Anfang des Abschnitts; geschätzt wird sofort, gelöst nach der Übung freiNach.
+    // typ "wahl": zwei Herausforderungen je Abschnitt, eine davon wählen. Keine Punkte, kein Taschenrechner (außer wo angegeben).
+    {
+      id: "E1-3", abschnitt: 1, typ: "raetsel", freiNach: "1-1", titel: "Bis zum Mond falten", dauer: 15, sozialform: "allein oder zu zweit",
+      frage: "Ein Blatt Papier ist 0,1 mm dick. Wie oft müsste man es falten, damit der Stapel bis zum Mond reicht?",
+      schritte: [
+        { id: "a", phase: "Schätzen", art: "schaetzen", text: "Ein Blatt ist 0,1 mm dick, der Mond ist 384 400 km entfernt. Jede Faltung verdoppelt den Stapel. Schätze: Wie oft müsste man falten?",
+          optionen: ["etwa 40-mal", "etwa 1000-mal", "etwa eine Million Mal", "etwa eine Milliarde Mal"] },
+        { id: "b", phase: "Überschlagen", art: "zahl", rueckblick: "a", text: `Nach 10 Faltungen ist der Stapel ${P(2, 10)} · 0,1 mm ≈ ${P(10, 3)} · 0,1 mm = 100 mm dick. Wie dick ist er ungefähr nach 40 Faltungen? Gib das Ergebnis in Kilometern an.`, einheit: "km", wert: 1e5, loesung: "100 000", pruef: "(10**3)**4*R(1,10)/10**6",
+          fehler: [{ wert: 400, text: `40 Faltungen sind nicht 4 · 100 mm: Jede Faltung verdoppelt. Nutze ${P(2, 40)} = ${P(`(${P(2, 10)})`, 4)} ≈ ${P(`(${P(10, 3)})`, 4)}.` }, { wert: 1e11, text: "Das sind Millimeter. Rechne in Kilometer um: 1 km = 10⁶ mm." }],
+          hilfe: `${P(2, 40)} = ${P(`(${P(2, 10)})`, 4)} ≈ ${P(`(${P(10, 3)})`, 4)} = ${P(10, 12)}. Also ${P(10, 12)} · 0,1 mm = ${P(10, 11)} mm. 1 km = ${P(10, 6)} mm.` },
+        { id: "c", phase: "Lösen", art: "zahl", text: "Bis zum Mond sind es 384 400 km. Jede weitere Faltung verdoppelt den Stapel. Bestimme, nach wie vielen Faltungen er den Mond erreicht.", einheit: "Faltungen", wert: 42, pruef: "ceiling(log(384400*10**7,2))",
+          fehler: [{ wert: 41, text: "Genau gerechnet sind es nach 41 Faltungen erst 2,2 · 10⁵ km. Noch eine!" }, { wert: 40, text: "Nach 40 Faltungen sind es etwa 10⁵ km. Verdopple weiter." }],
+          hilfe: "40 Faltungen: etwa 100 000 km. 41 Faltungen: etwa 200 000 km. Und dann?",
+          nach: `Genau gerechnet: Nach 42 Faltungen ist der Stapel ${P(2, 42)} · 0,1 mm ≈ 4,4 · ${P(10, 5)} km dick. In Wirklichkeit schafft man kein Blatt öfter als etwa 12-mal: Es ist ein Gedankenexperiment, das zeigt, wie schnell Verdoppeln wächst.` }
+      ]
+    },
+    {
+      id: "E1-4", abschnitt: 1, typ: "wahl", titel: "DIN-Formate", dauer: 15, sozialform: "allein oder zu zweit", material: "ein A4-Blatt, ein Lineal",
+      frage: "Wie hängen die Flächen von A0, A4 und A7 zusammen?",
+      schritte: [
+        { id: "a", phase: "Erkunden", art: "tabelle", text: "Ein A0-Bogen hat 1 m². Halbiert man ihn, entsteht A1, halbiert man A1, entsteht A2 und so weiter. Ergänze die Flächen.",
+          kopf: ["Format", "A0", "A1", "A2", "A3", "A4"],
+          zeilen: [["Fläche in m²", "1", z(1 / 2, "I(2)**-1", "1/2"), z(1 / 4, "I(2)**-2", "1/4"), z(1 / 8, "I(2)**-3", "1/8"), z(1 / 16, "I(2)**-4", "1/16")],
+            ["Fläche in cm²", "10 000", z(5000, "10**4*I(2)**-1"), z(2500, "10**4*I(2)**-2"), z(1250, "10**4*I(2)**-3"), z(625, "10**4*I(2)**-4")]],
+          hilfe: "1 m² = 100 cm · 100 cm = 10 000 cm². Jedes Format hat die halbe Fläche des vorigen." },
+        { id: "b", phase: "Prüfen", art: "zahl", text: "Miss dein A4-Blatt: Es ist 21 cm breit und 29,7 cm lang. Berechne seine Fläche.", einheit: "cm²", wert: 623.7, loesung: "623,7", pruef: "R(21)*R(297,10)",
+          hilfe: "Fläche = Breite · Länge", nach: "Fast genau 625 cm² = 2⁻⁴ m². Der kleine Unterschied kommt vom Runden der Seitenlängen auf Millimeter." },
+        { id: "c", phase: "Übertragen", art: "zahl", text: "Ein A7-Blatt ist eine kleine Karteikarte. Wie viele A7-Blätter bekommt man aus einem A0-Bogen?", einheit: "Blätter", wert: 128, pruef: "I(2)**7",
+          fehler: [{ wert: 7, text: "Jedes Halbieren verdoppelt die Anzahl der Blätter. Wie oft wird von A0 bis A7 halbiert?" }, { wert: 14, text: "Jedes Halbieren verdoppelt die Anzahl. Das ist kein Mal 2, sondern 2 hoch 7." }],
+          hilfe: "Von A0 bis A7 wird 7-mal halbiert. Jedes Mal verdoppelt sich die Anzahl der Blätter." },
+        { id: "d", phase: "Übertragen", art: "zahl", text: `Berechne die Fläche eines A7-Blattes: ${P(2, -7)} m² in cm².`, einheit: "cm²", wert: 78.125, loesung: "78,125", pruef: "10**4*I(2)**-7",
+          hilfe: `${P(2, -7)} = ${B(1, 128)}. Teile 10 000 cm² durch 128.`, nach: "Gemessen hat A7 7,4 cm · 10,5 cm = 77,7 cm². Die Formel passt." }
+      ]
+    },
+    {
+      id: "E1-5", abschnitt: 1, typ: "wahl", titel: "Halbieren bis zum Atom", dauer: 15, sozialform: "allein oder zu zweit",
+      frage: "Wie oft kann man einen Faden halbieren, bis er kürzer als ein Atom ist?",
+      schritte: [
+        { id: "a", phase: "Schätzen", art: "schaetzen", text: `Ein Faden ist 1 m lang. Du halbierst ihn immer wieder. Ein Atom ist etwa ${P(10, -10)} m groß. Schätze: Nach wie vielen Halbierungen ist das Stück kürzer als ein Atom?`,
+          optionen: ["etwa 10-mal", "etwa 35-mal", "etwa 1000-mal", "über eine Million Mal"] },
+        { id: "b", phase: "Überschlagen", art: "zahl", rueckblick: "a", text: `Nach n Halbierungen ist das Stück ${P(2, "−n")} m lang. Wie lang ist es ungefähr nach 10 Halbierungen? Nutze ${P(2, 10)} ≈ ${P(10, 3)}.`, einheit: "mm", wert: 1, pruef: "1000*R(1,10**3)",
+          fehler: [{ wert: 0.1, text: `${P(10, -3)} m sind 1 mm.` }, { wert: 5, text: "Halbieren heißt nicht, 10 cm abzuschneiden. Es geht um 2 hoch −10." }],
+          hilfe: `${P(2, -10)} m = ${B(1, P(2, 10))} m ≈ ${B(1, 1000)} m. Wie viele Millimeter sind das?` },
+        { id: "c", phase: "Überschlagen", art: "zahl", text: `Und nach 30 Halbierungen? Gib die Länge in Metern als Zehnerpotenz an.`, vor: "10 hoch", wert: -9, pruef: "log(R(1,10**9),10)",
+          fehler: [{ wert: -30, text: `${P(2, -30)} ist nicht ${P(10, -30)}. Nutze ${P(2, 30)} = ${P(`(${P(2, 10)})`, 3)} ≈ ${P(`(${P(10, 3)})`, 3)}.` }, { wert: 9, text: "Das Stück wird kleiner, der Exponent ist negativ." }],
+          hilfe: `${P(2, -30)} = ${P(`(${P(2, -10)})`, 3)} ≈ ${P(`(${P(10, -3)})`, 3)}` },
+        { id: "d", phase: "Lösen", art: "zahl", text: `Genau gilt ${P(2, 33)} ≈ 8,6 · ${P(10, 9)} und ${P(2, 34)} ≈ 1,7 · ${P(10, 10)}. Ab wie vielen Halbierungen ist das Stück kürzer als ${P(10, -10)} m?`, einheit: "Halbierungen", wert: 34, pruef: "ceiling(log(10**10,2))",
+          fehler: [{ wert: 33, text: `Nach 33 Halbierungen ist das Stück 1 : (8,6 · ${P(10, 9)}) m ≈ 1,2 · ${P(10, -10)} m lang. Noch etwas zu lang.` }],
+          hilfe: `Das Stück ist kürzer als ${P(10, -10)} m, wenn ${P(2, "n")} größer als ${P(10, 10)} ist.`,
+          nach: "Schon 34-mal Halbieren reicht bis unter die Größe eines Atoms. Mit einer Schere schafft man das natürlich nicht." }
+      ]
+    },
+    {
+      id: "E2-3", abschnitt: 2, typ: "raetsel", freiNach: "2-3", titel: "Eine Milliarde Sekunden", dauer: 15, sozialform: "allein oder zu zweit",
+      frage: "Wie alt bist du, wenn du eine Milliarde Sekunden gelebt hast?",
+      hinweis: "Dein Alter brauchst du nirgends einzugeben.",
+      schritte: [
+        { id: "a", phase: "Schätzen", art: "schaetzen", text: `Eine Milliarde Sekunden sind ${P(10, 9)} s. Schätze: Wie alt ist man dann?`,
+          optionen: ["etwa 3 Jahre", "etwa 30 Jahre", "etwa 300 Jahre", "etwa 3000 Jahre"] },
+        { id: "b", phase: "Rechnen", art: "zahl", text: `Ein Jahr hat 365 · 24 · 60 · 60 = 31 536 000 Sekunden. Gib das mit einer Zehnerpotenz an, gerundet auf zwei geltende Ziffern (z. B. 4,7·10^6).`, wert: 3.1536e7, toleranz: 0.02, loesung: "3,2·10^7", pruef: "365*24*60*60",
+          fehler: [{ wert: 3.2e6, text: "Zähle die Stellen: 31 536 000 hat 8 Stellen, der Exponent ist 7." }],
+          hilfe: "31 536 000 = 3,1536 · 10 000 000. Runde 3,1536 auf zwei geltende Ziffern." },
+        { id: "c", phase: "Lösen", art: "zahl", rueckblick: "a", text: `Wie viele Jahre sind ${P(10, 9)} Sekunden?`, einheit: "Jahre", wert: 1e9 / 31536000, toleranz: 0.03, loesung: "32", pruef: "10**9/(365*24*60*60)",
+          fehler: [{ wert: 1e8 / 31536000, text: `Prüfe die Zehnerpotenz: ${P(10, 9)} : ${P(10, 7)} = ${P(10, 2)}.` }, { wert: 1e10 / 31536000, text: `Prüfe die Zehnerpotenz: ${P(10, 9)} : ${P(10, 7)} = ${P(10, 2)}.` }],
+          hilfe: `${B(P(10, 9), `3,2 · ${P(10, 7)}`)} = ${B(1, "3,2")} · ${P(10, 2)}`, nach: "Mit gut 31 Jahren hat man eine Milliarde Sekunden gelebt." },
+        { id: "d", phase: "Übertragen", art: "zahl", text: "Wie viele Sekunden hat man mit 16 Jahren ungefähr gelebt? Gib das Ergebnis mit einer Zehnerpotenz an (z. B. 4,7·10^6).", wert: 16 * 31536000, toleranz: 0.05, loesung: "5·10^8", pruef: "16*365*24*60*60",
+          hilfe: `16 · 3,2 · ${P(10, 7)} = 51,2 · ${P(10, 7)}`, nach: "Etwa die Hälfte der Milliarde. Rechne im Kopf weiter: Wann bist du selbst so weit?" }
+      ]
+    },
+    {
+      id: "E2-4", abschnitt: 2, typ: "wahl", titel: "Wie sicher ist ein Passwort?", dauer: 15, sozialform: "allein oder zu zweit",
+      frage: "Wie lange bräuchte ein Computer, um ein Passwort zu erraten?",
+      hinweis: "Annahme: Ein Angreifer hat eine Liste verschlüsselter Passwörter gestohlen und probiert 10¹⁰ Passwörter pro Sekunde. Bei Online-Konten sperrt meist schon nach wenigen Fehlversuchen.",
+      schritte: [
+        { id: "a", phase: "Rechnen", art: "zahl", text: `Ein Passwort aus 8 Kleinbuchstaben hat ${P(26, 8)} ≈ 2 · ${P(10, 11)} Möglichkeiten. Wie viele Sekunden braucht der Angreifer höchstens?`, einheit: "s", wert: 20, pruef: "2*10**11/10**10",
+          fehler: [{ wert: 2e21, text: "Du hast multipliziert. Teile die Zahl der Möglichkeiten durch die Versuche pro Sekunde." }, { wert: 2, text: `${P(10, 11)} : ${P(10, 10)} = 10, nicht 1.` }],
+          hilfe: `${B(`2 · ${P(10, 11)}`, P(10, 10))}: Teile die Zehnerpotenzen.` },
+        { id: "b", phase: "Rechnen", art: "zahl", text: `Mit Groß- und Kleinbuchstaben und Ziffern gibt es 62 Zeichen, also ${P(62, 8)} ≈ 2,2 · ${P(10, 14)} Passwörter mit 8 Zeichen. Wie viele Stunden braucht der Angreifer höchstens? (1 h = 3,6 · ${P(10, 3)} s)`, einheit: "h", wert: 2.2e14 / 1e10 / 3600, toleranz: 0.05, loesung: "6", pruef: "R(22,10)*10**14/10**10/3600",
+          hilfe: `Erst die Sekunden: 2,2 · ${P(10, 14)} : ${P(10, 10)} = 2,2 · ${P(10, 4)} s. Dann durch 3,6 · ${P(10, 3)} teilen.` },
+        { id: "c", phase: "Übertragen", art: "zahl", text: `Was bringen vier Zeichen mehr? Es gilt ${P(62, 12)} = ${P(62, 8)} · ${P(62, 4)}. Berechne den Faktor ${P(62, 4)} ungefähr (62 ≈ 60, ${P(60, 2)} = 3600). Gib ihn mit einer Zehnerpotenz an.`, wert: 62 ** 4, toleranz: 0.25, loesung: "1,5·10^7", pruef: "I(62)**4",
+          hilfe: `${P(60, 4)} = ${P(`(${P(60, 2)})`, 2)} = ${P(3600, 2)} ≈ 1,3 · ${P(10, 7)}`, nach: `Genau ist ${P(62, 4)} ≈ 1,5 · ${P(10, 7)}. Aus 6 Stunden werden so rund 10 000 Jahre.` },
+        { id: "d", phase: "Beurteilen", art: "auswahl", text: "Entscheide, was ein Passwort am sichersten macht.",
+          optionen: ["Viele Zeichen: Jedes zusätzliche Zeichen vervielfacht die Zahl der Möglichkeiten.", "Ein Sonderzeichen am Ende eines kurzen Wortes: Das verdoppelt die Sicherheit.", "Ein Wort aus dem Wörterbuch mit einer Zahl dahinter: Das ist schwer zu erraten."],
+          rueck: ["", "Ein zusätzliches Zeichen vervielfacht die Möglichkeiten nur einmal. Was bringen vier Zeichen mehr?", "Angreifer probieren Wörterbücher zuerst aus."], hilfe: "Vergleiche, was ein Zeichen mehr bewirkt: mal 62." }
+      ]
+    },
+    {
+      id: "E2-5", abschnitt: 2, typ: "wahl", titel: "Reis auf dem Schachbrett", dauer: 15, sozialform: "allein oder zu zweit",
+      frage: "Wie viel Reis liegt auf einem Schachbrett, wenn sich die Körner auf jedem Feld verdoppeln?",
+      schritte: [
+        { id: "a", phase: "Schätzen", art: "schaetzen", text: "Auf das erste Feld eines Schachbretts kommt 1 Reiskorn, auf jedes weitere doppelt so viele wie auf das vorige. Schätze, wie viel Reis auf allen 64 Feldern liegt.",
+          optionen: ["ein Sack", "ein Lastwagen voll", "die Reisernte der ganzen Welt in einem Jahr", "die Welternte von fast tausend Jahren"] },
+        { id: "b", phase: "Erkunden", art: "zahl", text: "Feld 1: 1 Korn, Feld 2: 2 Körner, Feld 3: 4 Körner. Wie viele Körner liegen auf Feld 64?", vor: "2 hoch", wert: 63, pruef: "63",
+          fehler: [{ wert: 64, text: "Feld 1 hat 2 hoch 0 Körner. Welcher Exponent gehört dann zu Feld 64?" }], hilfe: "Feld n hat 2 hoch (n − 1) Körner." },
+        { id: "c", phase: "Überschlagen", art: "zahl", rueckblick: "a", text: `Insgesamt sind es ${P(2, 64)} − 1 Körner. Überschlage ${P(2, 64)} = ${P(2, 4)} · ${P(`(${P(2, 10)})`, 6)} mit ${P(2, 10)} ≈ ${P(10, 3)}. Gib das Ergebnis mit einer Zehnerpotenz an (z. B. 4,7·10^6).`, wert: 2 ** 64, toleranz: 0.15, loesung: "1,6·10^19", pruef: "I(2)**64",
+          hilfe: `16 · ${P(`(${P(10, 3)})`, 6)} = 16 · ${P(10, 18)} = 1,6 · ${P(10, 19)}`, nach: `Genau sind es ${P(2, 64)} − 1 ≈ 1,8 · ${P(10, 19)} Körner.` },
+        { id: "d", phase: "Lösen", art: "zahl", text: `Ein Reiskorn wiegt etwa 0,025 g = 2,5 · ${P(10, -2)} g, 1 t = ${P(10, 6)} g. Wie viele Tonnen wiegen 1,8 · ${P(10, 19)} Körner? Gib das Ergebnis mit einer Zehnerpotenz an.`, wert: 1.8e19 * 0.025 / 1e6, toleranz: 0.05, loesung: "4,5·10^11", pruef: "R(18,10)*10**19*R(25,1000)/10**6",
+          hilfe: `1,8 · 2,5 = 4,5; ${P(10, 19)} · ${P(10, -2)} : ${P(10, 6)} = ${P(10, 11)}` },
+        { id: "e", phase: "Beurteilen", art: "zahl", text: `Die ganze Welt erntet im Jahr etwa 5 · ${P(10, 8)} t Reis. Wie viele Jahresernten wären das?`, einheit: "Jahre", wert: 4.5e11 / 5e8, toleranz: 0.05, loesung: "900", pruef: "R(45,10)*10**11/(5*10**8)",
+          hilfe: `${B(`4,5 · ${P(10, 11)}`, `5 · ${P(10, 8)}`)} = 0,9 · ${P(10, 3)}`, nach: "Das ist die Welternte von rund 900 Jahren." }
+      ]
+    },
+    {
+      id: "E3-3", abschnitt: 3, typ: "raetsel", freiNach: "3-3", titel: "16-mal so schwer, 16-mal so viel Futter?", dauer: 15, sozialform: "allein oder zu zweit",
+      frage: "Braucht ein 16-mal so schweres Tier 16-mal so viel Futter?",
+      schritte: [
+        { id: "a", phase: "Schätzen", art: "schaetzen", text: "Ein Hund wiegt 64 kg, eine Katze 4 kg. Der Hund ist 16-mal so schwer. Schätze: Wievielmal so viel Energie aus dem Futter braucht er am Tag?",
+          optionen: ["16-mal so viel", "8-mal so viel", "4-mal so viel", "genauso viel"] },
+        { id: "b", phase: "Lösen", art: "zahl", rueckblick: "a", text: `Biologen haben herausgefunden: Der Energiebedarf von Säugetieren wächst ungefähr mit ${P("m", "3/4")} (m: Masse). Berechne ${P(16, "3/4")}.`, wert: 8, pruef: "I(16)**R(3,4)",
+          fehler: [{ wert: 12, text: `${P(16, "3/4")} ist nicht 16 · 3/4. Ziehe die 4. Wurzel und potenziere dann mit 3.` }, { wert: 16, text: "Dann würde der Bedarf genauso schnell wachsen wie die Masse. Rechne nach." }],
+          hilfe: `${P(16, "3/4")} = ${P(`(${W(4, 16)})`, 3)}. Welche Zahl ergibt viermal als Faktor 16?`,
+          nach: "Der Hund braucht nur 8-mal so viel Energie wie die Katze. Große Tiere brauchen pro Kilogramm weniger. Dieses Gesetz heißt nach dem Biologen Max Kleiber." },
+        { id: "c", phase: "Übertragen", art: "zahl", text: `Wievielmal so viel Energie braucht ein Elefant mit 10 000 kg wie ein Meerschweinchen mit 1 kg?`, einheit: "-mal", wert: 1000, pruef: "I(10000)**R(3,4)",
+          fehler: [{ wert: 7500, text: `${P("10 000", "3/4")} ist nicht 10 000 · 3/4.` }, { wert: 10000, text: "Der Bedarf wächst langsamer als die Masse." }],
+          hilfe: `${P("10 000", "3/4")} = ${P(`(${W(4, "10 000")})`, 3)} = ${P(10, 3)}` },
+        { id: "d", phase: "Übertragen", art: "zahl", text: `Tierärzte schätzen den Grundbedarf mit 70 · ${P("m", "3/4")} kcal pro Tag. Berechne ihn für die Katze (4 kg). Es gilt ${P(4, "3/4")} = ${P(`(${W(2, 2)})`, 3)} ≈ 2,83. Runde auf ganze kcal.`, einheit: "kcal", wert: 70 * 4 ** 0.75, toleranz: 0.01, loesung: "198", pruef: "70*I(4)**R(3,4)",
+          hilfe: "70 · 2,83 = ?", nach: "Die Formel ist eine Näherung. Für den Hund ergibt sie 8 · 198 ≈ 1584 kcal." }
+      ]
+    },
+    {
+      id: "E3-4", abschnitt: 3, typ: "wahl", titel: "DIN A4 ausmessen", dauer: 20, sozialform: "allein oder zu zweit", material: "ein A4-Blatt, ein Lineal, ein Taschenrechner",
+      frage: "Lassen sich die Seitenlängen eines A4-Blattes mit Potenzen von 2 berechnen?",
+      schritte: [
+        { id: "a", phase: "Erkunden", art: "zahl", text: "Ein A0-Bogen hat 1 m². A4 entsteht durch viermaliges Halbieren. Gib die Fläche von A4 als Potenz von 2 an.", vor: "2 hoch", einheit: "m²", wert: -4, pruef: "log(R(1,16),2)",
+          fehler: [{ wert: 4, text: "A4 ist kleiner als 1 m². Der Exponent ist negativ." }], hilfe: "Jedes Halbieren: mal 1/2. Viermal halbieren: mal 2 hoch −4." },
+        { id: "b", phase: "Lösen", art: "zahl", text: `Bei allen DIN-Formaten ist die lange Seite a das ${W(2, 2)}-fache der kurzen Seite b: a = ${P(2, "1/2")} · b. Aus a · b = ${P(2, -4)} folgt ${P(2, "1/2")} · ${P("b", 2)} = ${P(2, -4)}, also ${P("b", 2)} = ${P(2, "−9/2")}. Gib b als Potenz von 2 an.`, vor: "2 hoch", wert: -9 / 4, loesung: "−9/4", pruef: "R(-9,4)",
+          fehler: [{ wert: -4.5, text: "Das ist der Exponent von b². Für b ziehst du die Wurzel: Exponent halbieren." }],
+          hilfe: `b = ${P(`(${P(2, "−9/2")})`, "1/2")}. Potenz einer Potenz: Exponenten multiplizieren.` },
+        { id: "c", phase: "Prüfen", art: "zahl", text: `Berechne b = ${P(2, "−9/4")} m mit dem Taschenrechner und gib das Ergebnis in Millimetern an.`, einheit: "mm", wert: 1000 * 2 ** -2.25, toleranz: 0.005, loesung: "210", pruef: "1000*I(2)**R(-9,4)",
+          hilfe: "Tippe 2^(−9/4) und multipliziere mit 1000." },
+        { id: "d", phase: "Prüfen", art: "zahl", text: `Die lange Seite ist a = ${P(2, "1/2")} · ${P(2, "−9/4")} m. Gib den Exponenten an und miss nach.`, vor: "2 hoch", wert: -7 / 4, loesung: "−7/4", pruef: "R(1,2)-R(9,4)",
+          fehler: [{ wert: -9 / 8, text: "Bei gleicher Basis werden die Exponenten addiert, nicht multipliziert." }],
+          hilfe: "1/2 + (−9/4) = 2/4 − 9/4", nach: `${P(2, "−7/4")} m ≈ 0,297 m = 297 mm. Dein Blatt ist genau 210 mm × 297 mm.` }
+      ]
+    },
+    {
+      id: "E3-5", abschnitt: 3, typ: "wahl", titel: "Energie von Erdbeben", dauer: 15, sozialform: "allein oder zu zweit",
+      frage: "Wie viel mehr Energie setzt ein Erdbeben der Stärke 7 frei als eines der Stärke 5?",
+      schritte: [
+        { id: "a", phase: "Schätzen", art: "schaetzen", text: "Wie viele Erdbeben der Stärke 5 setzen zusammen so viel Energie frei wie ein einziges Beben der Stärke 7?",
+          optionen: ["2", "20", "1000", "eine Million"] },
+        { id: "b", phase: "Lösen", art: "zahl", rueckblick: "a", text: `Eine Stufe mehr auf der Magnitudenskala bedeutet ${P(10, "1,5")}-mal so viel Energie. Zwei Stufen mehr: ${P(`(${P(10, "1,5")})`, 2)} = 10 hoch ?`, vor: "10 hoch", wert: 3, pruef: "R(3,2)*2",
+          fehler: [{ wert: 3.5, text: "Potenz einer Potenz: Exponenten multiplizieren, nicht addieren." }, { wert: 2.25, text: "Der äußere Exponent multipliziert den inneren: 1,5 · 2." }],
+          hilfe: "Potenz einer Potenz: 1,5 · 2", nach: "Ein Beben der Stärke 7 setzt so viel Energie frei wie 1000 Beben der Stärke 5." },
+        { id: "c", phase: "Übertragen", art: "zahl", text: `Wievielmal so viel Energie bedeutet eine einzige Stufe? Berechne ${P(10, "1,5")} = 10 · ${W(2, 10)} auf zwei geltende Ziffern (${W(2, 10)} ≈ 3,16).`, wert: 10 ** 1.5, toleranz: 0.02, loesung: "32", pruef: "10**R(3,2)",
+          fehler: [{ wert: 15, text: `${P(10, "1,5")} ist nicht 10 · 1,5.` }], hilfe: `${P(10, "1,5")} = ${P(10, 1)} · ${P(10, "0,5")} = 10 · ${W(2, 10)}` },
+        { id: "d", phase: "Übertragen", art: "zahl", text: "Wie viele Stufen Unterschied bedeuten eine Million Mal so viel Energie?", einheit: "Stufen", wert: 4, pruef: "6/R(3,2)",
+          hilfe: `${P(10, 6)} = ${P(`(${P(10, "1,5")})`, "?")}`, fehler: [{ wert: 6, text: "Jede Stufe bringt 10 hoch 1,5, nicht 10." }] }
+      ]
+    },
+    {
+      id: "E4-4", abschnitt: 4, typ: "raetsel", freiNach: "4-3", titel: "2¹⁰⁰ oder 3⁶⁰?", dauer: 15, sozialform: "allein oder zu zweit",
+      frage: "Welche Zahl ist größer: 2¹⁰⁰ oder 3⁶⁰? Ohne Taschenrechner!",
+      schritte: [
+        { id: "a", phase: "Einschätzen", art: "schaetzen", einschaetzung: true, text: `Was meinst du: Welche Zahl ist größer, ${P(2, 100)} oder ${P(3, 60)}?`, optionen: [`${P(2, 100)}`, `${P(3, 60)}`, "Beide sind gleich groß"] },
+        { id: "b", phase: "Umformen", art: "tabelle", text: "Schreibe beide Zahlen als Potenz mit dem Exponenten 20.",
+          kopf: ["Zahl", "= (Basis)²⁰, Basis:"], zeilen: [[P(2, 100), z(32, "I(2)**5")], [P(3, 60), z(27, "I(3)**3")]],
+          hilfe: `${P(2, 100)} = ${P(`(${P(2, 5)})`, 20)}, denn 5 · 20 = 100.` },
+        { id: "c", phase: "Begründen", art: "auswahl", rueckblick: "a", text: "Entscheide, welche Begründung stimmt.",
+          optionen: [`${P(2, 100)} ist größer: ${P(32, 20)} > ${P(27, 20)}, denn bei gleichem positivem Exponenten ist die Potenz mit der größeren Basis größer.`, `${P(3, 60)} ist größer, weil 3 größer als 2 ist.`, `${P(2, 100)} ist größer, weil 100 größer als 60 ist.`],
+          rueck: ["", "Die Basis allein entscheidet nicht, die Exponenten sind ja verschieden. Vergleiche 32²⁰ und 27²⁰.", "Der Exponent allein entscheidet nicht, die Basen sind ja verschieden. Vergleiche 32²⁰ und 27²⁰."],
+          hilfe: "Vergleiche die Zahlen aus der Tabelle." },
+        { id: "d", phase: "Übertragen", art: "zahl", text: `Wie viele Stellen hat ${P(2, 100)}? Nutze ${P(2, 10)} = 1024, also etwas mehr als ${P(10, 3)}.`, einheit: "Stellen", wert: 31, pruef: "floor(log(I(2)**100,10))+1",
+          fehler: [{ wert: 30, text: `${P(10, 30)} hat schon 31 Stellen: eine 1 und 30 Nullen.` }, { wert: 100, text: `Nutze ${P(2, 100)} = ${P(`(${P(2, 10)})`, 10)} ≈ ${P(`(${P(10, 3)})`, 10)}.` }],
+          hilfe: `${P(2, 100)} = ${P(1024, 10)} liegt zwischen ${P(10, 30)} und ${P(10, 31)}. Wie viele Stellen hat ${P(10, 30)}?`,
+          nach: `${P(2, 100)} ≈ 1,27 · ${P(10, 30)} hat 31 Stellen, ${P(3, 60)} ≈ 4,2 · ${P(10, 28)} nur 29.` }
+      ]
+    },
+    {
+      id: "E4-5", abschnitt: 4, typ: "wahl", titel: "Stellen zählen", dauer: 15, sozialform: "allein oder zu zweit",
+      frage: "Wie viele Stellen hat 4¹⁵ · 5²⁸, ohne es auszurechnen?",
+      schritte: [
+        { id: "a", phase: "Umformen", art: "zahl", text: `Schreibe ${P(4, 15)} als Potenz von 2.`, vor: "2 hoch", wert: 30, pruef: "log(I(4)**15,2)",
+          fehler: [{ wert: 17, text: "Potenz einer Potenz: Exponenten multiplizieren." }], hilfe: `4 = ${P(2, 2)}, also ${P(4, 15)} = ${P(`(${P(2, 2)})`, 15)}` },
+        { id: "b", phase: "Umformen", art: "zahl", text: `${P(2, 30)} · ${P(5, 28)} = ${P(2, 2)} · ${P(2, 28)} · ${P(5, 28)}. Fasse ${P(2, 28)} · ${P(5, 28)} zusammen und gib das Ergebnis in der Form ? · ${P(10, 28)} an.`, vor: "", einheit: `· ${P(10, 28)}`, wert: 4, pruef: "I(2)**30*I(5)**28/10**28",
+          hilfe: `Gleicher Exponent: ${P(2, 28)} · ${P(5, 28)} = ${P("(2 · 5)", 28)}` },
+        { id: "c", phase: "Lösen", art: "zahl", text: `Wie viele Stellen hat 4 · ${P(10, 28)}?`, einheit: "Stellen", wert: 29, pruef: "floor(log(4*10**28,10))+1",
+          fehler: [{ wert: 28, text: "Zähle die 4 mit: eine 4 und 28 Nullen." }], hilfe: "Eine 4, dann 28 Nullen." },
+        { id: "d", phase: "Übertragen", art: "zahl", text: `Wie viele Stellen hat ${P(8, 10)} · ${P(5, 31)}?`, einheit: "Stellen", wert: 31, pruef: "floor(log(I(8)**10*I(5)**31,10))+1",
+          fehler: [{ wert: 30, text: "Zähle die 5 vor den Nullen mit." }],
+          hilfe: `${P(8, 10)} = ${P(2, 30)}, und ${P(2, 30)} · ${P(5, 31)} = 5 · ${P(10, 30)}`, nach: `${P(8, 10)} · ${P(5, 31)} = 5 · ${P(10, 30)} hat 31 Stellen.` }
+      ]
+    },
+    {
+      id: "E4-6", abschnitt: 4, typ: "wahl", titel: "Duellkarten", dauer: 15, sozialform: "zu zweit",
+      frage: "Welche Zahl gewinnt das Duell? Entscheide ohne Taschenrechner.",
+      hinweis: "Zu zweit: Jede Person entscheidet zuerst allein, dann begründet ihr euch gegenseitig eure Wahl.",
+      schritte: [
+        { id: "a", phase: "Entscheiden", art: "zuordnung", text: "Entscheide für jedes Duell, welche Zahl größer ist.", optionen: ["links größer", "rechts größer", "gleich groß"],
+          karten: [{ text: `${P(5, 10)}  oder  ${P(2, 30)}`, richtig: 1 }, { text: `${P(1000, 5)}  oder  ${P(10, 14)}`, richtig: 0 }, { text: `${P(4, 10)}  oder  ${P(2, 20)}`, richtig: 2 },
+            { text: `${P(`(${B(1, 2)})`, -10)}  oder  ${P(10, 3)}`, richtig: 0 }, { text: `${W(2, 2)}  oder  ${W(3, 3)}`, richtig: 1 }],
+          hilfe: `Schreibe beide Zahlen mit gleicher Basis oder gleichem Exponenten: ${P(2, 30)} = ${P(8, 10)}; ${P(1000, 5)} = ${P(10, 15)}. Für die Wurzeln: Potenziere beide mit 6.` },
+        { id: "b", phase: "Begründen", art: "text", text: `Erkläre, wie du das Duell ${W(2, 2)} oder ${W(3, 3)} entschieden hast.`, platz: "Ich habe beide mit 6 potenziert …",
+          vergleich: `${P(`(${W(2, 2)})`, 6)} = ${P(2, 3)} = 8 und ${P(`(${W(3, 3)})`, 6)} = ${P(3, 2)} = 9. Da 9 > 8 und beide Zahlen positiv sind, ist ${W(3, 3)} ≈ 1,442 größer als ${W(2, 2)} ≈ 1,414.` },
+        { id: "c", phase: "Übertragen", art: "auswahl", text: `Entscheide: Welche Zahl ist größer, ${P(2, 300)} oder ${P(3, 200)}?`,
+          optionen: [`${P(3, 200)}, denn ${P(3, 200)} = ${P(9, 100)} > ${P(8, 100)} = ${P(2, 300)}.`, `${P(2, 300)}, denn 300 > 200.`, "Beide sind gleich groß, denn 2 · 300 = 3 · 200."],
+          rueck: ["", "Der Exponent allein entscheidet nicht. Bringe beide auf den Exponenten 100.", "Gleiche Produkte aus Basis und Exponent bedeuten nicht gleiche Potenzen."],
+          hilfe: `${P(2, 300)} = ${P(`(${P(2, 3)})`, 100)} und ${P(3, 200)} = ${P(`(${P(3, 2)})`, 100)}` }
+      ]
     }
   ];
 

@@ -359,6 +359,7 @@
           <span class="stufe ${sch.erkundung ? "ok" : ""}">${sch.erkundung ? "✓" : "1"} Erkundung</span>
           <span class="stufe ${sch.uebungen ? "ok" : ""}">${sch.uebungen ? "✓" : "2"} Übungen ${sch.uebungen ? "" : `${pfFertig}/${pf.length}`}</span>
           <span class="stufe ${ganz ? "ok" : ""}">${ganz ? "✓" : "3"} Test</span></span>
+        ${Erkunden.raetselWartet(a.id) ? '<span class="raetsel-hinweis">🧩 Dein Rätsel wartet</span>' : ""}
         <span class="status ${ganz ? "fertig" : l === null ? "" : "begonnen"}">${testText}</span>
       </button>`;
     }
@@ -395,6 +396,7 @@
         <p class="klein">Abschnitt ${a.nr}</p>
         <h1>${esc(a.titel)}</h1>
       </section>
+      ${Erkunden.raetselKarte(ab)}
       <section class="karte erkunden-karte">
         <h2>🔍 Selbst herausfinden</h2>
         <p>${Erkunden.kernFertig(ab) ? "Die Erkundung für alle hast du abgeschlossen. Wenn du weiterforschen willst, wähle einen freiwilligen Auftrag." : "Beginne mit der Erkundung „Für alle“: Finde die Regel selbst, bevor du sie im Merkwissen nachliest."}</p>
@@ -417,6 +419,7 @@
         <span class="nr"><span class="sterne">${sterne(u.niveau)}</span> Übung ${u.id.split("-")[1]}</span><span class="titel">${esc(u.titel)}</span>${status}</button>`;
     }
     html += `</div>
+      ${Erkunden.wahlKarte(ab)}
       <section class="karte test-karte">
         <h2>🎯 Test zur Selbstkontrolle</h2>
         <p>Acht Fragen zu diesem Abschnitt, ohne Hilfen und ohne Taschenrechner. Jede Frage zählt einen Punkt. Nach der Abgabe siehst du die Lösungen und bekommst Tipps, was du wiederholen solltest. Jeder neue Durchgang hat neue Zahlen.</p>
@@ -684,6 +687,7 @@
         <h2>Übung abgeschlossen: ${ausw.selbst} von ${ausw.anzahl} Teilaufgaben selbst gelöst</h2>
         <p>${satz}</p>
         <p class="klein" id="sendestatus">${s.gesendet ? "✓ Ergebnis wurde eingetragen." : "Ergebnis wird eingetragen …"}</p>
+        ${Erkunden.raetselWartet(u.abschnitt) && ERKUNDUNGEN.find((x) => x.typ === "raetsel" && x.abschnitt === u.abschnitt).freiNach === u.id ? `<p class="raetsel-hinweis">🧩 Jetzt kannst du das Rätsel des Abschnitts lösen.</p><div class="knopfreihe"><button class="knopf leise" data-erkundung="${ERKUNDUNGEN.find((x) => x.typ === "raetsel" && x.abschnitt === u.abschnitt).id}">Zum Rätsel</button></div>` : ""}
         <div class="knopfreihe">
           ${naechste ? `<button class="knopf haupt" id="weiter">Weiter: ${esc(naechste.titel)} ${"★".repeat(naechste.niveau)}</button>` : `<button class="knopf haupt" id="zumTest">🎯 Zum Test</button>`}
           <button class="knopf leise" id="nochmal">Übung wiederholen (gleiche Zahlen)</button>
@@ -691,6 +695,7 @@
         </div>
       </section>`;
     document.getElementById("weiter")?.addEventListener("click", () => zeigeUebung(naechste.id));
+    box.querySelector("[data-erkundung]")?.addEventListener("click", (ev) => Erkunden.zeige(ev.currentTarget.dataset.erkundung));
     document.getElementById("zumTest")?.addEventListener("click", () => zeigeTest(u.abschnitt));
     document.getElementById("zumAbschnitt").addEventListener("click", () => zeigeAbschnitt(u.abschnitt));
     document.getElementById("nochmal").addEventListener("click", () => {
@@ -1081,7 +1086,7 @@
 
   // ───────────── Erkundungen ─────────────
   const Erkunden = ErkundenAnsicht({
-    app, esc, toast, reihenfolge, sendestatus, speichern, kopfVerdrahten, zeigeAbschnitt, stand: () => stand,
+    app, esc, toast, reihenfolge, sendestatus, speichern, kopfVerdrahten, zeigeAbschnitt, zeigeUebung: (id) => zeigeUebung(id), stand: () => stand,
     kopf: (a) => kopf(abschnittName(a)), abschnitt: (ab) => ABSCHNITTE.find((x) => x.id === ab),
     wiederholen: () => Object.entries(stand.themaFehler).filter(([, n]) => n >= K.WIEDERHOLUNG_AB).map(([th]) => th)
   });
